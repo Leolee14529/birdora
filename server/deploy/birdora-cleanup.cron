@@ -1,0 +1,1 @@
+17 * * * * cd /root/birdora-server && /usr/bin/node src/modules/recognition/recognition.cleanup.js >> /var/log/birdora-cleanup.log 2>&1

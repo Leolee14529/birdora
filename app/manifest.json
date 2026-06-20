@@ -1,0 +1,38 @@
+{
+	"name": "birdora-app",
+	"appid": "",
+	"description": "Birdora 智能观鸟应用",
+	"versionName": "1.0.0",
+	"versionCode": "100",
+	"transformPx": false,
+	"vueVersion": "3",
+	"app-plus": {
+		"usingComponents": true,
+		"splashscreen": {
+			"alwaysShowBeforeRender": true,
+			"waiting": true,
+			"autoclose": true,
+			"delay": 0
+		},
+		"distribute": {
+			"android": {},
+			"ios": {}
+		}
+	},
+	"mp-weixin": {
+		"appid": "wx4a30249137bfa8dc",
+		"setting": {
+			"urlCheck": true
+		},
+		"usingComponents": true
+	},
+	"h5": {
+		"router": {
+			"mode": "hash",
+			"base": "/"
+		}
+	},
+	"uniStatistics": {
+		"enable": false
+	}
+}

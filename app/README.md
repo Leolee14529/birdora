@@ -1,0 +1,60 @@
+# Birdora 智能观鸟小程序
+
+面向鸟类爱好者的微信小程序：观鸟设备（智能眼镜）配对、观测记录发布、复盘管理、迁徙地图。
+
+- 技术栈：uni-app（Vue 3）+ HBuilderX 编译 + 微信小程序
+- 当前阶段：前端原型（全部 Mock 数据，无后端），约 3.7K 行源码
+- 微信 appid：`wx4a30249137bfa8dc`
+
+## 如何运行
+
+1. 用 HBuilderX 打开项目根目录（根目录下能直接看到 `App.vue`、`pages.json`、`manifest.json`）
+2. 运行 → 运行到小程序模拟器 → 微信开发者工具
+3. 或命令行编译：
+
+```powershell
+F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\Desktop\birdora-app --compile true --continue-on-error false
+```
+
+编译产物在 `unpackage/dist/dev/mp-weixin/`，微信开发者工具导入该目录即可调试。
+
+## 目录结构
+
+```
+pages/              主包页面（5 个）
+  auth/welcome      欢迎/登录入口
+  home/index        首页：热门鸟种、迁徙地图、今日行动、复盘入口
+  device/index      设备列表
+  messages/index    消息中心
+  profile/index     个人中心
+subpackages/        分包（5 个）
+  auth/             登录 + 注册流程（邮箱/密码/生日）
+  social/           发布观测笔记、观测记录列表
+  assets/           复盘管理列表与详情（确认/归档，本地存储闭环）
+  device/           设备配对流程（未配对/配对中/已连接）
+  map/              迁徙地图概览
+components/         UI 组件（按模块分目录，页面只做组装）
+common/             Mock 数据层（reviewAssets.js、migrationMap.js）
+static/             图片等静态资源
+```
+
+## 数据说明
+
+当前无后端，数据分两类：
+
+- **本地存储闭环**：复盘模块（`common/reviewAssets.js`），确认/归档写入 `uni.setStorageSync`，存储键 `birdora_review_records`
+- **静态 Mock**：迁徙地图（`common/migrationMap.js`）及散在页面里的消息/设备/鸟种数据（待统一抽到 `common/`）
+
+接后端时只需替换 `common/` 数据层，页面无需大改。
+
+## 开发约定
+
+详见 `CLAUDE.md`（协作规则、设计规范、技术约束）。要点：
+
+- Vue 3 选项式 API，零 npm 依赖，不用 Vuex/Pinia
+- 不要手改 `unpackage/`（编译产物）
+- 新功能的数据先写成 `common/` 下的 mock 模块
+
+## 历史背景
+
+项目最初在 macOS 上开发，2026-06 迁移到 Windows 继续。早期交接信息见 `HANDOFF.md`，之后的变更记录看 git log。

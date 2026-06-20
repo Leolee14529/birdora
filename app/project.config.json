@@ -1,0 +1,63 @@
+{
+  "projectname": "birdora-app",
+  "miniprogramRoot": "unpackage/dist/dev/mp-weixin/",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "uglifyFileName": false,
+    "enhance": true,
+    "packNpmRelationList": [],
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    },
+    "useCompilerPlugins": false,
+    "minifyWXML": true,
+    "compileWorklet": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "minifyWXSS": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "condition": false,
+    "swc": false,
+    "disableSWC": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "3.16.1",
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "appid": "wx4a30249137bfa8dc",
+  "editorSetting": {},
+  "condition": {
+    "miniprogram": {
+      "current": 0,
+      "list": [
+        {
+          "id": 1,
+          "name": "首页",
+          "pathName": "pages/home/index",
+          "query": ""
+        },
+        {
+          "id": 2,
+          "name": "复盘管理",
+          "pathName": "subpackages/assets/review/index",
+          "query": ""
+        },
+        {
+          "id": 3,
+          "name": "复盘详情",
+          "pathName": "subpackages/assets/review/detail",
+          "query": "id=1"
+        }
+      ]
+    }
+  }
+}

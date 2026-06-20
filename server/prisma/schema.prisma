@@ -1,0 +1,242 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model BirdSpecies {
+  id              Int      @id @default(autoincrement())
+  speciesCode     String?  @unique @map("species_code")
+  comName         String   @map("com_name")
+  sciName         String?  @map("sci_name")
+  familyComName   String?  @map("family_com_name")
+  orderName       String?  @map("order_name")
+  taxonOrder      Float?   @map("taxon_order")
+  aiClassIndex    Int?     @unique @map("ai_class_index")
+  createdAt       DateTime @default(now()) @map("created_at")
+  observations    Observation[]
+  posts           Post[]
+  favorites       Favorite[]
+  migrationRoutes MigrationRoute[]
+
+  @@map("bird_species")
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  publicId      String    @map("public_id")
+  publicIdKey   String    @unique @map("public_id_key")
+  phone         String?   @unique
+  email         String?   @unique
+  passwordHash  String?   @map("password_hash")
+  wxOpenid      String?   @unique @map("wx_openid")
+  wxUnionid     String?   @map("wx_unionid")
+  nickname      String?
+  avatarUrl     String?   @map("avatar_url")
+  avatarMediaId Int?      @unique @map("avatar_media_id")
+  gender        String?
+  birthday      DateTime?
+  region        String?
+  signature     String?
+  level         Int       @default(1)
+  joinedAt      DateTime  @default(now()) @map("joined_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  observations     Observation[]
+  reviewTasks      ReviewTask[]
+  posts            Post[]
+  favorites        Favorite[]
+  devices          Device[]
+  messages         Message[]
+  mediaAssets      MediaAsset[] @relation("UserMedia")
+  avatarMedia      MediaAsset?  @relation("UserAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
+  userAchievements UserAchievement[]
+  recognitionTasks RecognitionTask[]
+
+  @@map("users")
+}
+
+model Observation {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @map("user_id")
+  speciesId    Int?      @map("species_id")
+  title        String?
+  observedAt   DateTime? @map("observed_at")
+  locationName String?   @map("location_name")
+  latitude     Float?
+  longitude    Float?
+  status       String    @default("pending")
+  note         String?
+  source       String    @default("manual")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  user         User         @relation(fields: [userId], references: [id])
+  species      BirdSpecies? @relation(fields: [speciesId], references: [id])
+  reviewTasks  ReviewTask[]
+  mediaAssets  MediaAsset[]
+  recognitionTask RecognitionTask?
+
+  @@map("observations")
+}
+
+model MediaAsset {
+  id            Int      @id @default(autoincrement())
+  userId        Int      @map("user_id")
+  objectKey     String   @map("object_key")
+  publicId      String   @unique @default(uuid()) @map("public_id")
+  url           String?
+  type          String
+  purpose       String   @default("general")
+  expiresAt     DateTime? @map("expires_at")
+  mimeType      String?  @map("mime_type")
+  size          Int?
+  observationId Int?     @map("observation_id")
+  postId        Int?     @map("post_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  user          User         @relation("UserMedia", fields: [userId], references: [id])
+  avatarFor     User?        @relation("UserAvatar")
+  observation   Observation? @relation(fields: [observationId], references: [id])
+  post          Post?        @relation(fields: [postId], references: [id])
+  recognitionTask RecognitionTask?
+
+  @@map("media_assets")
+}
+
+model RecognitionTask {
+  id            String    @id @default(uuid())
+  userId        Int       @map("user_id")
+  mediaId       Int       @unique @map("media_id")
+  observationId Int?      @unique @map("observation_id")
+  status        String    @default("pending")
+  candidates    Json?
+  failureCode   String?   @map("failure_code")
+  modelVersion  String?   @map("model_version")
+  retryCount    Int       @default(0) @map("retry_count")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  startedAt     DateTime? @map("started_at")
+  completedAt   DateTime? @map("completed_at")
+  expiresAt     DateTime  @map("expires_at")
+  confirmedAt   DateTime? @map("confirmed_at")
+  user          User      @relation(fields: [userId], references: [id])
+  media         MediaAsset @relation(fields: [mediaId], references: [id])
+  observation   Observation? @relation(fields: [observationId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([expiresAt])
+  @@map("recognition_tasks")
+}
+
+model ReviewTask {
+  id            Int      @id @default(autoincrement())
+  userId        Int      @map("user_id")
+  title         String
+  done          Boolean  @default(false)
+  observationId Int?     @map("observation_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  user          User         @relation(fields: [userId], references: [id])
+  observation   Observation? @relation(fields: [observationId], references: [id])
+
+  @@map("review_tasks")
+}
+
+model Post {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  speciesId    Int?     @map("species_id")
+  content      String?
+  locationName String?  @map("location_name")
+  latitude     Float?
+  longitude    Float?
+  likeCount    Int      @default(0) @map("like_count")
+  commentCount Int      @default(0) @map("comment_count")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  user         User         @relation(fields: [userId], references: [id])
+  species      BirdSpecies? @relation(fields: [speciesId], references: [id])
+  mediaAssets  MediaAsset[]
+
+  @@map("posts")
+}
+
+model Favorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  speciesId Int      @map("species_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User        @relation(fields: [userId], references: [id])
+  species   BirdSpecies @relation(fields: [speciesId], references: [id])
+
+  @@unique([userId, speciesId])
+  @@map("favorites")
+}
+
+model MigrationRoute {
+  id          Int      @id @default(autoincrement())
+  speciesId   Int?     @map("species_id")
+  name        String
+  status      String   @default("active")
+  distanceKm  Float?   @map("distance_km")
+  recordCount Int      @default(0) @map("record_count")
+  color       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  species     BirdSpecies? @relation(fields: [speciesId], references: [id])
+
+  @@map("migration_routes")
+}
+
+model Device {
+  id              Int       @id @default(autoincrement())
+  userId          Int       @map("user_id")
+  name            String?
+  status          String    @default("unpaired")
+  serialNo        String?   @map("serial_no")
+  lastConnectedAt DateTime? @map("last_connected_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  user            User      @relation(fields: [userId], references: [id])
+
+  @@map("devices")
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  type      String
+  title     String?
+  content   String?
+  isRead    Boolean  @default(false) @map("is_read")
+  relatedId Int?     @map("related_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("messages")
+}
+
+model Achievement {
+  id               Int      @id @default(autoincrement())
+  code             String   @unique
+  title            String
+  description      String?
+  badgeUrl         String?  @map("badge_url")
+  target           Int?
+  createdAt        DateTime @default(now()) @map("created_at")
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            Int       @id @default(autoincrement())
+  userId        Int       @map("user_id")
+  achievementId Int       @map("achievement_id")
+  progress      Int       @default(0)
+  unlocked      Boolean   @default(false)
+  unlockedAt    DateTime? @map("unlocked_at")
+  user          User        @relation(fields: [userId], references: [id])
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}

@@ -1,0 +1,13 @@
+{
+	"id": "birdora-app",
+	"name": "birdora-app",
+	"displayName": "Birdora",
+	"version": "1.0.0",
+	"description": "Birdora 智能观鸟应用",
+	"private": true,
+	"dependencies": {},
+	"engines": {
+		"HBuilderX": "^5.07",
+		"uni-app": "^4.0"
+	}
+}

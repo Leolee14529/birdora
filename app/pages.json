@@ -1,0 +1,197 @@
+{
+	"pages": [
+		{
+			"path": "pages/auth/welcome",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/home/index",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/recommend/index",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/recommend/detail",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/device/index",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/messages/index",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/profile/index",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/legal/document",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		}
+	],
+	"subPackages": [
+		{
+			"root": "subpackages/auth",
+			"name": "auth",
+			"pages": [
+				{
+					"path": "login/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "birth/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "email/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "password/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				}
+			]
+		},
+		{
+			"root": "subpackages/social",
+			"name": "social",
+			"pages": [
+				{
+					"path": "publish/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "records/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				}
+			]
+		},
+		{
+			"root": "subpackages/device",
+			"name": "device",
+			"pages": [
+				{
+					"path": "unpaired/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "pairing/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "connected/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				}
+			]
+		},
+		{
+			"root": "subpackages/assets",
+			"name": "assets",
+			"pages": [
+				{
+					"path": "review/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "review/detail",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				}
+			]
+		},
+		{
+			"root": "subpackages/map",
+			"name": "map",
+			"pages": [
+				{
+					"path": "overview",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				}
+			]
+		},
+		{
+			"root": "subpackages/profile",
+			"name": "profile",
+			"pages": [
+				{
+					"path": "info/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "achievement/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "settings/index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				}
+			]
+		},
+		{
+			"root": "subpackages/recognition",
+			"name": "recognition",
+			"pages": [
+				{
+					"path": "index",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				}
+			]
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"backgroundColor": "#f7f8f7",
+		"backgroundTextStyle": "light"
+	}
+}

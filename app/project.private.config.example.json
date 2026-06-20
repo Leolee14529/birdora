@@ -1,0 +1,12 @@
+{
+  "libVersion": "3.16.1",
+  "projectname": "birdora-app",
+  "setting": {
+    "urlCheck": true
+  },
+  "condition": {
+    "miniprogram": {
+      "list": []
+    }
+  }
+}

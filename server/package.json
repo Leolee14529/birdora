@@ -1,0 +1,40 @@
+{
+  "name": "birdora-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "description": "Birdora 观鸟小程序后端 (Express + Prisma + PostgreSQL + MinIO)",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "postinstall": "prisma generate",
+    "test": "vitest run tests/health.test.js tests/auth.util.test.js tests/user.profile.test.js",
+    "test:e2e": "vitest run tests/api.e2e.test.js",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "node prisma/seed.js",
+    "ai:map-species": "node scripts/map-ai-species.js",
+    "worker:recognition": "node src/modules/recognition/recognition.worker.js",
+    "cleanup:recognition": "node src/modules/recognition/recognition.cleanup.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "minio": "^8.0.7",
+    "multer": "^2.2.0",
+    "prisma": "^6.19.3",
+    "sharp": "^0.35.2",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "supertest": "^7.2.2",
+    "vitest": "^4.1.8"
+  }
+}

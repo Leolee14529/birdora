@@ -1,0 +1,15 @@
+[Unit]
+Description=Birdora Node API
+After=network.target postgresql.service minio.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/birdora-server
+EnvironmentFile=/root/birdora-server/.env
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

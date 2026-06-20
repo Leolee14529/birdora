@@ -1,0 +1,15 @@
+[Unit]
+Description=Birdora recognition worker
+After=network.target postgresql.service birdora-ai.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/birdora-server
+EnvironmentFile=/root/birdora-server/.env
+ExecStart=/usr/bin/node src/modules/recognition/recognition.worker.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

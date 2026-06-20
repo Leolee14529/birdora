@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#e9ecea" stroke-width="2.5"/>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#3d8358" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="200 353" transform="rotate(-108 100 100)"/>
+</svg>

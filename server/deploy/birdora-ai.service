@@ -1,0 +1,17 @@
+[Unit]
+Description=Birdora ONNX bird recognition service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/birdora-server/ai-service
+EnvironmentFile=/root/birdora-server/.env
+ExecStart=/root/birdora-server/ai-service/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8100 --workers 1
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
