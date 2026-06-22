@@ -3,7 +3,7 @@
 // 已按 Birdora 实际收集的数据（账号/资料/观测/位置/图片音频）填充。
 // 接后端只动这一层，页面 pages/legal/document.vue 不用改。
 
-const CONTACT_EMAIL = 'contact@example.com'
+const CONTACT_EMAIL = 'meal14529@qq.com'
 const ENTITY = '北京海米莱科技有限公司'
 
 export const legalDocs = {

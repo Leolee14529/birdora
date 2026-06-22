@@ -7,6 +7,8 @@ dist/
 unpackage/
 uploads/
 data/
+!server/prisma/data/
+!server/prisma/data/ebird-CN.json
 *.log
 *.log.*
 .demo_log.txt

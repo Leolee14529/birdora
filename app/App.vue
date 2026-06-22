@@ -9,6 +9,21 @@ export default {
 <style>
 page {
 	min-height: 100%;
+	--color-brand-green: #2f5e4d;
+	--color-primary: #2f5e4d;
+	--color-text-primary: #111a16;
+	--color-text-muted: #6f7b75;
+	--color-glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.24));
+	--color-glass-border: rgba(255, 255, 255, 0.66);
+	--radius-pill: 999rpx;
+	--shadow-soft: 0 12rpx 32rpx rgba(15, 42, 31, 0.18);
+	--blur-glass: blur(28px) saturate(160%);
+	--spacing-touch-padding: 0 24rpx;
+	--opacity-muted: 0.76;
+	--dock-height: 112rpx;
+	--dock-bottom-offset: 20rpx;
+	--dock-content-clearance: 38rpx;
+	--dock-base-reserve: calc(var(--dock-height) + var(--dock-bottom-offset) + var(--dock-content-clearance));
 	background: #dce8df;
 	color: #111a16;
 	font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
@@ -38,12 +53,17 @@ button::after {
 
 .page-shell {
 	min-height: 100vh;
-	padding: calc(var(--status-bar-height) + 26rpx) 28rpx 170rpx;
+	padding: calc(var(--status-bar-height) + 26rpx) 28rpx var(--dock-base-reserve, 170rpx);
 	background:
 		radial-gradient(circle at 14% 4%, rgba(71, 126, 101, 0.32) 0, transparent 40%),
 		radial-gradient(circle at 92% 22%, rgba(205, 170, 90, 0.2) 0, transparent 36%),
 		radial-gradient(circle at 26% 86%, rgba(43, 92, 72, 0.22) 0, transparent 42%),
 		linear-gradient(180deg, #dcebe1 0%, #f0f5f1 38%, #dbe8df 72%, #cbdacf 100%);
+}
+
+.page-shell--with-dock {
+	padding-bottom: calc(var(--dock-base-reserve, 170rpx) + constant(safe-area-inset-bottom));
+	padding-bottom: calc(var(--dock-base-reserve, 170rpx) + env(safe-area-inset-bottom));
 }
 
 .dark-shell {

@@ -21,9 +21,11 @@ export default {
 	align-items: center;
 	justify-content: center;
 	border-radius: 999rpx;
-	background: rgba(255, 255, 255, 0.62);
-	color: #61716a;
+	background: rgba(255, 255, 255, 0.78);
+	color: #4f6159;
 	font-size: 24rpx;
-	box-shadow: 0 0 0 1rpx rgba(255, 255, 255, 0.72) inset;
+	box-shadow:
+		0 0 0 1rpx rgba(255, 255, 255, 0.82) inset,
+		0 8rpx 22rpx rgba(38, 77, 58, 0.08);
 }
 </style>

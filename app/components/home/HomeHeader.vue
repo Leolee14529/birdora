@@ -2,16 +2,22 @@
 	<view class="home-header" :style="{ paddingTop: topOffset + 'px' }">
 		<image class="home-header__bird" src="/static/birdora/ui-bird-logo.png" mode="aspectFit" />
 		<view class="home-header__tabs">
-			<text
+			<button
 				class="home-header__tab"
 				:class="{ 'home-header__tab--active': active === 'recommend' }"
-				@click="openRecommend"
-			>推荐</text>
-			<text
+				hover-class="home-header__tab--pressed"
+				hover-start-time="0"
+				hover-stay-time="60"
+				@click="selectTab('recommend')"
+			>推荐</button>
+			<button
 				class="home-header__tab"
 				:class="{ 'home-header__tab--active': active === 'discover' }"
-				@click="openDiscover"
-			>发现</text>
+				hover-class="home-header__tab--pressed"
+				hover-start-time="0"
+				hover-stay-time="60"
+				@click="selectTab('discover')"
+			>发现</button>
 		</view>
 	</view>
 </template>
@@ -22,6 +28,7 @@ export default {
 	props: {
 		active: { type: String, default: 'discover' }
 	},
+	emits: ['change'],
 	data() {
 		return {
 			topOffset: 0,
@@ -44,13 +51,9 @@ export default {
 		this.rightInset = rightInset
 	},
 	methods: {
-		openRecommend() {
-			if (this.active === 'recommend') return
-			uni.navigateTo({ url: '/pages/recommend/index' })
-		},
-		openDiscover() {
-			if (this.active === 'discover') return
-			uni.redirectTo({ url: '/pages/home/index' })
+		selectTab(tab) {
+			if (tab === this.active) return
+			this.$emit('change', tab)
 		}
 	}
 }
@@ -71,18 +74,43 @@ export default {
 .home-header__tabs {
 	display: flex;
 	align-items: center;
-	gap: 36rpx;
+	gap: 12rpx;
 }
 
 .home-header__tab {
-	color: #8a9690;
+	display: flex;
+	min-width: 96rpx;
+	height: 88rpx;
+	align-items: center;
+	justify-content: center;
+	padding: var(--spacing-touch-padding);
+	border-radius: var(--radius-pill);
+	background: rgba(255, 255, 255, 0.22);
+	box-shadow: 0 0 0 1rpx rgba(255, 255, 255, 0.36) inset;
+	color: var(--color-text-muted);
 	font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
 	font-size: 30rpx;
-	font-weight: 400;
+	font-weight: 650;
+	line-height: 1;
+	transition: none;
 }
 
 .home-header__tab--active {
-	color: #111a16;
-	font-weight: 700;
+	background: var(--color-glass-bg);
+	backdrop-filter: var(--blur-glass);
+	-webkit-backdrop-filter: var(--blur-glass);
+	box-shadow:
+		0 0 0 1rpx var(--color-glass-border) inset,
+		0 3rpx 8rpx rgba(255, 255, 255, 0.38) inset,
+		var(--shadow-soft);
+	color: var(--color-text-primary);
+	font-weight: 850;
+}
+
+.home-header__tab--pressed {
+	background: rgba(255, 255, 255, 0.34);
+	box-shadow: 0 0 0 1rpx rgba(255, 255, 255, 0.5) inset;
+	color: var(--color-brand-green);
+	transform: translateY(1rpx);
 }
 </style>

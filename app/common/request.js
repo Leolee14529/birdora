@@ -1,7 +1,8 @@
 // Birdora 前端 API 请求封装
 // 本机全栈演示：连本机后端（PG 在 localhost:5433，1386 鸟种已 seed）
-// 本地后端示例：'http://localhost:3000/api'
-// 线上正式版：'https://api.birdai-glasses.com/api'
+// 连阿里云服务器演示改这条（需本机能连云端 + 开发者工具勾"不校验合法域名"）：
+//   'http://39.106.221.224:3000/api'
+// 上线正式版：'https://api.birdai-glasses.com/api'
 export const BASE_URL = 'https://api.birdai-glasses.com/api'
 const TOKEN_KEY = 'birdora_token'
 let memoryToken = ''

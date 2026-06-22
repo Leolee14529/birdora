@@ -1,5 +1,5 @@
 <template>
-	<view class="page-shell device-page">
+	<view class="page-shell page-shell--with-dock device-page">
 		<PageTitle title="添加设备" subtitle="选择你的观鸟设备" />
 		<view class="device-page__list">
 			<DeviceProductCard

@@ -11,6 +11,10 @@ const PLACEHOLDER_IMAGES = [
 	'/static/birdora/home-egret.jpg'
 ]
 
+function safeText(value) {
+	return typeof value === 'string' ? value.trim() : ''
+}
+
 // 离线 / 接口失败时的兜底数据，保证首页不空白
 export const fallbackBirds = [
 	{ name: '棕背伯劳', latin: 'Lanius schach', image: PLACEHOLDER_IMAGES[0] },
@@ -19,12 +23,14 @@ export const fallbackBirds = [
 ]
 
 // 后端 species → 首页卡片字段（name 中文名 / latin 学名 / image 占位图）
-function toCard(sp, i) {
+function toCard(sp = {}, i = 0) {
+	const latin = safeText(sp.sciName)
+	const placeholder = PLACEHOLDER_IMAGES[i % PLACEHOLDER_IMAGES.length] || PLACEHOLDER_IMAGES[0]
 	return {
 		id: sp.id,
-		name: sp.comName || sp.sciName || '未知鸟种',
-		latin: sp.sciName || '',
-		image: PLACEHOLDER_IMAGES[i % PLACEHOLDER_IMAGES.length]
+		name: safeText(sp.comName) || latin || '未知鸟种',
+		latin,
+		image: safeText(sp.imageUrl) || placeholder
 	}
 }
 

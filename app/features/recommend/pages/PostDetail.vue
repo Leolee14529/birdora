@@ -96,7 +96,11 @@ export default {
 
 <style scoped>
 .post-detail-page {
-	padding-bottom: calc(46rpx + env(safe-area-inset-bottom));
+	--detail-action-height: 94rpx;
+	--detail-action-bottom-offset: 24rpx;
+	--detail-action-clearance: 28rpx;
+	padding-bottom: calc(var(--detail-action-height) + var(--detail-action-bottom-offset) + var(--detail-action-clearance) + constant(safe-area-inset-bottom));
+	padding-bottom: calc(var(--detail-action-height) + var(--detail-action-bottom-offset) + var(--detail-action-clearance) + env(safe-area-inset-bottom));
 }
 
 .post-detail-page__card {
@@ -144,11 +148,12 @@ export default {
 .post-detail-page__actions {
 	position: fixed;
 	right: 28rpx;
-	bottom: calc(env(safe-area-inset-bottom) + 24rpx);
+	bottom: calc(constant(safe-area-inset-bottom) + var(--detail-action-bottom-offset));
+	bottom: calc(env(safe-area-inset-bottom) + var(--detail-action-bottom-offset));
 	left: 28rpx;
 	z-index: 10;
 	display: grid;
-	height: 94rpx;
+	height: var(--detail-action-height);
 	grid-template-columns: 1fr 1fr;
 	padding: 10rpx;
 	gap: 10rpx;

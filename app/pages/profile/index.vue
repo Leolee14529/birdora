@@ -1,5 +1,5 @@
 <template>
-	<view class="page-shell profile-page">
+	<view class="page-shell page-shell--with-dock profile-page">
 		<ProfileSummaryCard :user="user" />
 		<ProfileMenu :menu="menu" @select="openItem" />
 		<BottomNav active="profile" />

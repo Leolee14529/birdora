@@ -112,24 +112,39 @@ export default {
 	border-radius: 999rpx;
 	background: rgba(255, 255, 255, 0.82);
 	color: #244e3e;
-	font-size: 22rpx;
-	font-weight: 800;
+	font-size: var(--home-badge-size, 22rpx);
+	font-weight: var(--home-badge-weight, 800);
+	line-height: var(--home-badge-line, 1.2);
 }
 
 .ai-card__title {
+	display: -webkit-box;
+	max-width: 100%;
 	margin-top: 18rpx;
+	overflow: hidden;
 	color: #ffffff;
 	font-size: 36rpx;
 	font-weight: 800;
-	line-height: 1.12;
+	line-height: 1.25;
+	word-break: break-word;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
 }
 
 .ai-card__desc {
+	display: -webkit-box;
 	width: 360rpx;
+	max-width: 100%;
 	margin-top: 10rpx;
+	overflow: hidden;
 	color: rgba(255, 255, 255, 0.84);
 	font-size: 23rpx;
-	line-height: 1.45;
+	line-height: var(--home-meta-line, 1.4);
+	word-break: break-word;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
 }
 
 .ai-card__action {

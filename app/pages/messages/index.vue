@@ -1,5 +1,5 @@
 <template>
-	<view class="page-shell messages-page">
+	<view class="page-shell page-shell--with-dock messages-page">
 		<view class="coming-soon">
 			<view class="coming-soon__icon">
 				<text class="coming-soon__emoji">💬</text>

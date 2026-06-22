@@ -4,7 +4,7 @@ import { fetchProfile, fetchStats } from './user.js'
 export const profile = {
 	name: '观鸟爱好者',
 	level: 'Lv.6 观鸟达人',
-	id: 'BIRDORA_USER_000001',
+	id: '12345678906',
 	avatar: '/static/birdora/profile-avatar.webp',
 	camera: '/static/birdora/profile-camera.webp'
 }

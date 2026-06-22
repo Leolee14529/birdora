@@ -55,9 +55,9 @@ export default {
 .post-card {
 	overflow: hidden;
 	border-radius: 20rpx;
-	background: rgba(255, 255, 255, 0.78);
+	background: rgba(255, 255, 255, 0.84);
 	box-shadow:
-		0 0 0 1rpx rgba(255, 255, 255, 0.76) inset,
+		0 0 0 1rpx rgba(255, 255, 255, 0.82) inset,
 		0 16rpx 34rpx rgba(38, 77, 58, 0.12);
 }
 
@@ -69,9 +69,11 @@ export default {
 
 .post-card__body {
 	display: flex;
+	min-width: 0;
 	padding: 16rpx;
 	flex-direction: column;
 	gap: 12rpx;
+	background: rgba(255, 255, 255, 0.9);
 }
 
 .post-card__title {
@@ -80,7 +82,9 @@ export default {
 	color: #17231e;
 	font-size: 27rpx;
 	font-weight: 700;
-	line-height: 1.35;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+	word-break: break-word;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 }

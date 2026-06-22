@@ -1,6 +1,6 @@
 <template>
-	<view class="page-shell recommend-page">
-		<HomeHeader active="recommend" />
+	<view :class="embedded ? 'recommend-panel' : 'page-shell page-shell--with-dock recommend-page'">
+		<HomeHeader v-if="!embedded" active="recommend" @change="switchTab" />
 		<view class="recommend-page__intro">
 			<text class="recommend-page__title">推荐</text>
 			<text class="recommend-page__subtitle">看看今天鸟友们记录了什么</text>
@@ -13,7 +13,7 @@
 			<EmptyState v-else />
 		</template>
 
-		<BottomNav active="home" />
+		<BottomNav v-if="!embedded" active="home" />
 	</view>
 </template>
 
@@ -36,6 +36,9 @@ export default {
 		LoadingState,
 		PostWaterfall
 	},
+	props: {
+		embedded: { type: Boolean, default: false }
+	},
 	data() {
 		return {
 			loading: true,
@@ -47,6 +50,14 @@ export default {
 		this.loadPosts()
 	},
 	methods: {
+		switchTab(tab) {
+			if (tab !== 'discover') return
+			uni.redirectTo({
+				url: '/pages/home/index',
+				animationType: 'none',
+				animationDuration: 0
+			})
+		},
 		async loadPosts() {
 			this.loading = true
 			try {

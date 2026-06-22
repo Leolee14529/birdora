@@ -4,11 +4,11 @@
 
 前端小程序：
 
-- G:/birdora-app/
+- G:/birdora/app/
 
 后端服务：
 
-- G:/birdora-server/
+- G:/birdora/server/
 
 接口域名：
 
@@ -124,8 +124,8 @@
 3. XXX
 
 涉及文件：
-- G:/birdora-app/xxx
-- G:/birdora-server/xxx
+- G:/birdora/app/xxx
+- G:/birdora/server/xxx
 
 为什么这样改：
 - XXX
@@ -168,7 +168,7 @@ pages.json 就像小程序的页面目录表。
 请接手 Birdora 项目。
 
 请先阅读：
-G:/birdora-app/HANDOFF.md
+G:/birdora/app/HANDOFF.md
 
 然后按里面的规则继续协助我开发。
 当前我要处理的问题是：XXX
@@ -217,7 +217,7 @@ G:/birdora-app/HANDOFF.md
 常用编译命令：
 
 ```powershell
-G:/HBuilderX/cli.exe launch mp-weixin --project G:/birdora-app --compile true --continue-on-error false
+G:/HBuilderX/cli.exe launch mp-weixin --project G:/birdora/app --compile true --continue-on-error false
 ```
 
 已验证结果：

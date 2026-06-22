@@ -69,11 +69,12 @@ export default {
 .bottom-nav {
 	position: fixed;
 	right: 24rpx;
-	bottom: calc(env(safe-area-inset-bottom) + 20rpx);
+	bottom: calc(constant(safe-area-inset-bottom) + var(--dock-bottom-offset, 20rpx));
+	bottom: calc(env(safe-area-inset-bottom) + var(--dock-bottom-offset, 20rpx));
 	left: 24rpx;
 	z-index: 20;
 	display: grid;
-	height: 112rpx;
+	height: var(--dock-height, 112rpx);
 	grid-template-columns: repeat(5, 1fr);
 	align-items: center;
 	padding: 0 18rpx;

@@ -81,7 +81,10 @@ export default {
 <style scoped>
 .login-page {
 	position: relative;
-	overflow: hidden;
+	padding-bottom: calc(48rpx + constant(safe-area-inset-bottom));
+	padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
+	overflow-x: hidden;
+	overflow-y: auto;
 }
 
 .login-page__bird {

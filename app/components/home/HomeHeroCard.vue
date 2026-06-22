@@ -21,7 +21,6 @@ export default {
 .hero-card {
 	position: relative;
 	height: 352rpx;
-	margin-top: 48rpx;
 	overflow: hidden;
 	border-radius: 26rpx;
 }
@@ -63,15 +62,24 @@ export default {
 
 .hero-card__eyebrow-text {
 	color: #ffffff;
-	font-size: 26rpx;
-	font-weight: 700;
+	font-size: var(--home-badge-size, 22rpx);
+	font-weight: var(--home-badge-weight, 800);
+	line-height: var(--home-badge-line, 1.2);
 	text-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.35);
 }
 
 .hero-card__title {
+	display: -webkit-box;
+	max-width: 100%;
 	margin: 16rpx 0 0;
-	font-size: 40rpx;
-	font-weight: 700;
+	overflow: hidden;
+	font-size: var(--home-hero-title-size, 40rpx);
+	font-weight: var(--home-hero-title-weight, 700);
+	line-height: var(--home-hero-title-line, 1.25);
 	text-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.4);
+	word-break: break-word;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
 }
 </style>
