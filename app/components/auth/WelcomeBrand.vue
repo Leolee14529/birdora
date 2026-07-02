@@ -23,7 +23,7 @@ export default {
 	position: relative;
 	z-index: 1;
 	display: flex;
-	padding: calc(var(--status-bar-height) + 70rpx) 56rpx 0;
+	padding: calc(var(--status-bar-height) + 86rpx) 2rpx 0;
 	flex-direction: column;
 	align-items: flex-start;
 }
