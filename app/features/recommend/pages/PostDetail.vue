@@ -1,8 +1,8 @@
 <template>
 	<view class="page-shell post-detail-page">
-		<AppHeader title="观鸟笔记" />
+		<AppHeader title="观鸟精选" />
 		<LoadingState v-if="loading" />
-		<EmptyState v-else-if="!post" title="没有找到这篇笔记" text="它可能已经被移除，或暂时无法访问。" />
+		<EmptyState v-else-if="!post" title="没有找到这篇内容" text="它可能已经被调整，或暂时无法访问。" />
 		<template v-else>
 			<ErrorFallback :visible="fromFallback" />
 			<view class="post-detail-page__card">
@@ -12,9 +12,7 @@
 					<AuthorMini
 						:author-name="post.authorName"
 						:avatar-url="post.avatarUrl"
-						:like-count="post.likeCount"
-						:liked="liked"
-						@like="toggleLike"
+						:show-likes="false"
 					/>
 					<view class="post-detail-page__tags">
 						<TagPill :label="post.speciesName" />
@@ -23,10 +21,6 @@
 					</view>
 					<text class="post-detail-page__content">{{ post.content }}</text>
 				</view>
-			</view>
-			<view class="post-detail-page__actions glass-pill">
-				<button class="post-detail-page__action" @click="toggleLike">{{ liked ? '已喜欢' : '喜欢' }}</button>
-				<button class="post-detail-page__action" @click="saveDraft">收藏</button>
 			</view>
 		</template>
 	</view>
@@ -58,7 +52,6 @@ export default {
 		return {
 			loading: false,
 			fromFallback: false,
-			liked: false,
 			post: null
 		}
 	},
@@ -80,15 +73,6 @@ export default {
 			} finally {
 				this.loading = false
 			}
-		},
-		toggleLike() {
-			// First version only stores visual feedback locally. Real write APIs
-			// should be added in recommendApi.js later, then called from here.
-			this.liked = !this.liked
-			uni.showToast({ title: this.liked ? '已喜欢' : '已取消', icon: 'none' })
-		},
-		saveDraft() {
-			uni.showToast({ title: '收藏功能待接入', icon: 'none' })
 		}
 	}
 }
@@ -139,32 +123,5 @@ export default {
 	color: #2c3a34;
 	font-size: 29rpx;
 	line-height: 1.75;
-}
-
-.post-detail-page__actions {
-	position: fixed;
-	right: 28rpx;
-	bottom: calc(env(safe-area-inset-bottom) + 24rpx);
-	left: 28rpx;
-	z-index: 10;
-	display: grid;
-	height: 94rpx;
-	grid-template-columns: 1fr 1fr;
-	padding: 10rpx;
-	gap: 10rpx;
-}
-
-.post-detail-page__action {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 999rpx;
-	color: #2f5e4d;
-	font-size: 28rpx;
-	font-weight: 800;
-}
-
-.post-detail-page__action:first-child {
-	background: rgba(57, 116, 91, 0.12);
 }
 </style>

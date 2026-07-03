@@ -51,7 +51,7 @@ export function mapPostToViewModel(raw) {
 		title: raw.title || raw.summary || raw.content || '未命名观鸟笔记',
 		content: raw.content || raw.note || raw.body || '',
 		coverUrl: normalizeUrl(pickMedia(raw), DEFAULT_COVER),
-		authorName: author.nickname || author.name || raw.authorName || 'Birdora 用户',
+		authorName: author.nickname || author.name || raw.authorName || 'Birdora 本地精选',
 		avatarUrl: normalizeUrl(author.avatarUrl || raw.avatarUrl, DEFAULT_AVATAR),
 		speciesName: species.comName || species.name || raw.speciesName || '',
 		locationName: raw.locationName || raw.location || '',

@@ -10,9 +10,9 @@
 			<text class="bottom-nav__label">{{ item.label }}</text>
 		</view>
 
-		<view class="bottom-nav__create" @click="publish">
+		<view class="bottom-nav__create" @click="openRecognition">
 			<view class="bottom-nav__create-btn">
-				<view class="bottom-nav__plus"></view>
+				<text class="bottom-nav__create-label">识别</text>
 			</view>
 		</view>
 
@@ -58,8 +58,8 @@ export default {
 			if (item.key === this.active) return
 			uni.redirectTo({ url: item.url })
 		},
-		publish() {
-			uni.navigateTo({ url: '/subpackages/social/publish/index' })
+		openRecognition() {
+			uni.navigateTo({ url: '/subpackages/recognition/index' })
 		}
 	}
 }
@@ -143,23 +143,11 @@ export default {
 		0 8rpx 18rpx rgba(47, 107, 70, 0.32);
 }
 
-.bottom-nav__plus {
-	position: relative;
-	width: 38rpx;
-	height: 6rpx;
-	border-radius: 4rpx;
-	background: #ffffff;
-}
-
-.bottom-nav__plus::before {
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	width: 6rpx;
-	height: 38rpx;
-	border-radius: 4rpx;
-	background: #ffffff;
-	content: '';
-	transform: translate(-50%, -50%);
+.bottom-nav__create-label {
+	color: #ffffff;
+	font-size: 30rpx;
+	font-weight: 850;
+	line-height: 1;
+	white-space: nowrap;
 }
 </style>

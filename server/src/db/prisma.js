@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import { PrismaClient } from '@prisma/client'
 
 // 单例：避免 --watch 热重载时重复创建连接

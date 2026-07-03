@@ -1,7 +1,7 @@
 <template>
 	<view class="welcome-brand">
 		<view class="welcome-brand__line">
-			<text class="welcome-brand__bird">⌁</text>
+			<text class="welcome-brand__mark">B</text>
 			<text class="welcome-brand__name">Birdora</text>
 		</view>
 		<text class="welcome-brand__cn">智能观鸟系统</text>
@@ -23,7 +23,7 @@ export default {
 	position: relative;
 	z-index: 1;
 	display: flex;
-	padding: calc(var(--status-bar-height) + 70rpx) 56rpx 0;
+	padding: calc(var(--status-bar-height) + 86rpx) 2rpx 0;
 	flex-direction: column;
 	align-items: flex-start;
 }
@@ -34,10 +34,20 @@ export default {
 	gap: 18rpx;
 }
 
-.welcome-brand__bird {
-	font-size: 62rpx;
+.welcome-brand__mark {
+	display: flex;
+	width: 58rpx;
+	height: 58rpx;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	border: 1rpx solid rgba(209, 250, 229, 0.38);
+	border-radius: 50%;
+	background: rgba(52, 211, 153, 0.14);
+	box-shadow: 0 0 42rpx rgba(52, 211, 153, 0.22);
+	color: #d1fae5;
+	font-size: 32rpx;
 	font-weight: 700;
-	transform: rotate(-18deg);
 }
 
 .welcome-brand__name {

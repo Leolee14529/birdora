@@ -7,13 +7,13 @@
 成功：
 
 ```js
-{ success: true, code: 'OK', message: 'ok', data: {} }
+{ code: 0, message: 'ok', data: {} }
 ```
 
 失败：
 
 ```js
-{ success: false, code: 'ERROR_CODE', message: '用户可理解的错误信息', data: null }
+{ code: 'ERROR_CODE', message: '用户可理解的错误信息', data: null }
 ```
 
 ## 前端依赖边界

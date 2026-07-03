@@ -13,7 +13,7 @@
 export default {
 	name: 'AuthorMini',
 	props: {
-		authorName: { type: String, default: 'Birdora 用户' },
+		authorName: { type: String, default: 'Birdora 本地精选' },
 		avatarUrl: { type: String, default: '/static/birdora/ui-bird-logo.png' },
 		likeCount: { type: Number, default: 0 },
 		liked: { type: Boolean, default: false },
