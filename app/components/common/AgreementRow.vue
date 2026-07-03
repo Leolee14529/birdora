@@ -31,9 +31,11 @@ export default {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	flex-wrap: wrap;
 	color: #68736e;
 	font-size: 20rpx;
 	line-height: 1.5;
+	text-align: center;
 }
 
 .agreement.dark {
@@ -45,6 +47,7 @@ export default {
 	width: 25rpx;
 	height: 25rpx;
 	margin-right: 10rpx;
+	flex: 0 0 auto;
 	align-items: center;
 	justify-content: center;
 	border: 1rpx solid currentColor;
@@ -61,5 +64,6 @@ export default {
 .agreement__link {
 	margin-left: 7rpx;
 	color: #3d7c61;
+	white-space: nowrap;
 }
 </style>

@@ -3,9 +3,9 @@
 		<image class="welcome__background" src="/static/birdora/welcome-bg.jpg" mode="aspectFill" />
 		<view class="welcome__shade"></view>
 		<view class="welcome__content">
-			<WelcomeBrand />
+			<WelcomeBrand class="welcome__brand-host" />
 			<view class="welcome__bottom">
-				<WechatLoginPanel :redirect="redirect" @email="openLogin" />
+				<WechatLoginPanel class="welcome__login-host" :redirect="redirect" @email="openLogin" />
 				<text class="welcome__register" @click="openRegister">创建邮箱账号</text>
 			</view>
 		</view>
@@ -43,7 +43,7 @@ export default {
 .welcome {
 	position: relative;
 	min-height: 100vh;
-	overflow: hidden;
+	overflow: auto;
 	background: #0a1711;
 	color: #ffffff;
 }
@@ -64,15 +64,23 @@ export default {
 	position: relative;
 	z-index: 1;
 	min-height: 100vh;
-	padding: 0 54rpx calc(70rpx + env(safe-area-inset-bottom));
+	padding: 0 54rpx calc(58rpx + env(safe-area-inset-bottom));
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
 }
 
+.welcome__brand-host,
+.welcome__login-host {
+	display: block;
+	width: 100%;
+}
+
 .welcome__bottom {
 	position: relative;
 	z-index: 2;
+	width: 100%;
+	padding-top: 48rpx;
 }
 
 .welcome__register {

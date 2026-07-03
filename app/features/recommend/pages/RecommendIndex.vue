@@ -2,8 +2,8 @@
 	<view class="page-shell recommend-page">
 		<HomeHeader active="recommend" />
 		<view class="recommend-page__intro">
-			<text class="recommend-page__title">推荐</text>
-			<text class="recommend-page__subtitle">看看今天鸟友们记录了什么</text>
+			<text class="recommend-page__title">本地精选</text>
+			<text class="recommend-page__subtitle">Birdora 预置观鸟内容，不展示用户发布或社区互动</text>
 		</view>
 
 		<LoadingState v-if="loading" />

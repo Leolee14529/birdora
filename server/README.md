@@ -43,11 +43,63 @@ npm start      # 生产
 
 服务地址：http://localhost:3000 ，健康检查 `GET /api/health`。
 
-### 3. 跑测试
+### 3. MinIO 图片存储
+
+头像、识鸟上传和媒体预览依赖 MinIO。后端启动时会尝试创建 bucket；如果日志出现 `MinIO 未就绪（图片上传暂不可用）`，说明 MinIO 服务、端口或密钥还没有连通。
+
+本机 Windows 开发不默认依赖 Docker。可使用 Windows 版 `minio.exe` 启动本地对象存储，并让 `.env` 保持以下形态：
+
+```env
+MINIO_ENDPOINT="localhost"
+MINIO_PORT=9000
+MINIO_USE_SSL=false
+MINIO_PUBLIC_ENDPOINT="localhost"
+MINIO_PUBLIC_PORT=9000
+MINIO_PUBLIC_USE_SSL=false
+MINIO_BUCKET="birdora"
+```
+
+脚本入口：
+
+```powershell
+./scripts/start-minio.ps1   # 启动，默认读取 server\.env 中的 MINIO_ACCESS_KEY / MINIO_SECRET_KEY
+./scripts/stop-minio.ps1    # 停止
+```
+
+如果项目所在磁盘空间不足，可把数据目录放到大盘：
+
+```powershell
+./scripts/start-minio.ps1 -DataDir F:\birdora-minio-data
+```
+
+如果脚本提示找不到 `minio.exe`，下载 Windows 版 MinIO 后放到 `server/bin/minio.exe`，或在当前 PowerShell 设置 `MINIO_EXE` 为完整路径。
+
+本地前端走 `127.0.0.1:3000` 时，图片读取由后端 `/api/media/public/:publicId` 代理，不需要让小程序直接访问 MinIO 控制台。
+
+### 4. 微信登录配置
+
+本地或线上微信登录都需要在后端 `.env` 填写真实小程序配置：
+
+```env
+WX_APPID="wx4a30249137bfa8dc"
+WX_APPSECRET="不要提交到 GitHub 的真实密钥"
+```
+
+接口自检方法：`POST /api/auth/wx-login` 传空 JSON 时，应返回“缺少 code”；如果返回“微信登录未配置（缺少 appid/appsecret）”，说明当前后端进程没有读到 `WX_APPID` / `WX_APPSECRET`，需要检查 `.env` 并重启服务。
+
+### 5. 跑测试
 
 ```powershell
 npm test
 ```
+
+## 线上配置要点
+
+- 这台电脑不要直接 SSH 线上服务器；线上部署和环境变量修改由另一台 Mac 完成。
+- 微信公众平台需配置 `https://api.birdai-glasses.com` 为 request 合法域名；如小程序直接使用上传/下载接口，也配置 uploadFile/downloadFile 合法域名。
+- 线上服务器 `.env` 至少需要配置 `WX_APPID`、`WX_APPSECRET`、`DATABASE_URL`、`JWT_SECRET`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`。
+- 线上 `MINIO_ENDPOINT` 建议使用服务器内网地址或本机地址；小程序侧不要暴露 MinIO 内网地址，媒体访问优先走后端 `/api/media/public/:publicId`。
+- 修改线上 `.env` 后重启 `birdora-api`。如果使用 systemd，可参考 `deploy/birdora-api.service`；如果使用 PM2，可参考 `deploy/ecosystem.config.cjs`。
 
 ### 数据库相关
 
@@ -67,7 +119,8 @@ npx prisma studio         # 可视化看库
 | 鸟种 | `GET /api/species` `GET /api/species/hot` `GET /api/species/:id` |
 | 观测 | `GET/POST /api/observations` `GET/PUT/DELETE /api/observations/:id` |
 | 待办 | `GET/POST /api/review-tasks` `PUT /api/review-tasks/:id` |
-| 媒体 | `POST /api/media/presign` `POST /api/media` |
+| 媒体 | `POST /api/media/upload` `POST /api/media/presign` `POST /api/media` `GET /api/media/public/:publicId` `GET /api/media/:id/avatar` |
+| AI 识鸟 | `POST /api/recognitions` `GET /api/recognitions/:id` `POST /api/recognitions/:id/confirm` `POST /api/recognitions/:id/retry` |
 
 统一返回 `{ code, message, data }`，鉴权头 `Authorization: Bearer <jwt>`。
 
@@ -89,7 +142,7 @@ prisma/
 
 ## 待办
 
-- [ ] MinIO 本地未装（图片上传功能需要，服务可正常起，上传暂不可用）
-- [ ] 微信登录需在 `.env` 填 `WX_APPSECRET`
+- [ ] 本地 MinIO 需启动并与 `.env` 端口、密钥一致，图片上传才可用。
+- [ ] 线上微信登录需在服务器 `.env` 填 `WX_APPID` / `WX_APPSECRET` 并重启后端。
 - [ ] 部署：服务器 SSH 通后用 pm2 部署（见设计文档）
-- [ ] 前端 `common/` 数据层切到本后端 API
+- [ ] 发布线上小程序前，将前端 API profile 从 `local` 切回 `production`。

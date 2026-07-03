@@ -16,7 +16,7 @@
 			<text>{{ isLoggingIn ? '正在登录' : '微信登录' }}</text>
 		</button>
 
-		<AgreementRow :checked="agreed" dark @toggle="toggleAgreement" />
+		<AgreementRow class="wechat-login__agreement-host" :checked="agreed" dark @toggle="toggleAgreement" />
 
 		<view class="wechat-login__links">
 			<text @click="openWechatPrivacy">微信隐私保护指引</text>
@@ -28,19 +28,40 @@
 
 <script>
 import AgreementRow from '@/components/common/AgreementRow.vue'
-import { post, setToken } from '@/common/request.js'
-import { setCachedUser } from '@/common/user.js'
+import { clearToken, post, setToken } from '@/common/request.js'
+import { clearUserData, setCachedUser } from '@/common/user.js'
 
 const DEFAULT_LOGIN_ERROR = '登录暂时不可用，请稍后再试'
 const WX_LOGIN_TIMEOUT_MS = 12000
 const WX_LOGIN_MAX_ATTEMPTS = 2
+const HOME_URL = '/pages/home/index'
+const ALLOWED_REDIRECTS = new Set([
+	'/pages/home/index',
+	'/pages/recommend/index',
+	'/pages/recommend/detail',
+	'/pages/device/index',
+	'/pages/messages/index',
+	'/pages/profile/index',
+	'/subpackages/social/publish/index',
+	'/subpackages/social/records/index',
+	'/subpackages/device/unpaired/index',
+	'/subpackages/device/pairing/index',
+	'/subpackages/device/connected/index',
+	'/subpackages/assets/review/index',
+	'/subpackages/assets/review/detail',
+	'/subpackages/map/overview',
+	'/subpackages/profile/info/index',
+	'/subpackages/profile/achievement/index',
+	'/subpackages/profile/settings/index',
+	'/subpackages/recognition/index'
+])
 
 export default {
 	name: 'WechatLoginPanel',
 	components: { AgreementRow },
 	props: {
 		redirect: { type: String, default: '' },
-		fallbackUrl: { type: String, default: '/pages/home/index' },
+		fallbackUrl: { type: String, default: HOME_URL },
 		showEmailEntry: { type: Boolean, default: true },
 		showGuestEntry: { type: Boolean, default: true }
 	},
@@ -74,7 +95,7 @@ export default {
 				this.goNext()
 			} catch (error) {
 				console.error('wechat login failed', error)
-				this.errorText = error && error.message ? error.message : DEFAULT_LOGIN_ERROR
+				this.errorText = this.getFriendlyError(error)
 			} finally {
 				this.isLoggingIn = false
 			}
@@ -104,7 +125,8 @@ export default {
 						}
 						finish(() => reject(new Error(DEFAULT_LOGIN_ERROR)))
 					},
-					fail: () => {
+					fail: (error) => {
+						console.error('[wechat-login] uni.login failed', error)
 						finish(() => reject(new Error(DEFAULT_LOGIN_ERROR)))
 					}
 				})
@@ -116,18 +138,34 @@ export default {
 			})
 		},
 		goNext() {
-			uni.reLaunch({ url: this.getSafeRedirect() || this.fallbackUrl })
+			const target = this.getSafeRedirect() || this.getSafeFallback()
+			uni.reLaunch({
+				url: target,
+				fail: () => {
+					if (target !== HOME_URL) uni.reLaunch({ url: HOME_URL })
+				}
+			})
 		},
 		getSafeRedirect() {
+			return this.getSafeInternalUrl(this.redirect)
+		},
+		getSafeFallback() {
+			return this.getSafeInternalUrl(this.fallbackUrl) || HOME_URL
+		},
+		getSafeInternalUrl(value) {
 			let target = ''
 			try {
-				target = decodeURIComponent(this.redirect || '')
+				target = decodeURIComponent(value || '')
 			} catch (error) {
 				return ''
 			}
-			if (!target || target.includes('://')) return ''
-			if (target.startsWith('/pages/') || target.startsWith('/subpackages/')) return target
-			return ''
+			target = target.trim()
+			if (!target || target.includes('://') || target.startsWith('//') || target.includes('..') || target.includes('#')) return ''
+			const queryIndex = target.indexOf('?')
+			const path = queryIndex === -1 ? target : target.slice(0, queryIndex)
+			const query = queryIndex === -1 ? '' : target.slice(queryIndex + 1)
+			if (!ALLOWED_REDIRECTS.has(path)) return ''
+			return query ? `${path}?${query}` : path
 		},
 		toggleAgreement() {
 			this.agreed = !this.agreed
@@ -145,8 +183,21 @@ export default {
 			})
 		},
 		enterGuest() {
+			clearToken()
+			clearUserData()
 			this.$emit('guest')
-			uni.reLaunch({ url: this.fallbackUrl })
+			uni.reLaunch({ url: HOME_URL })
+		},
+		getFriendlyError(error) {
+			if (!error) return DEFAULT_LOGIN_ERROR
+			if (error.domainBlocked) return '网络服务配置异常，请稍后重试'
+			if (error.networkError) return '网络连接异常，请检查网络后重试'
+			if (error.statusCode >= 500) return DEFAULT_LOGIN_ERROR
+			if (error.statusCode === 401) return '登录状态已失效，请重新登录'
+			if (error.message && /超时/.test(error.message)) return error.message
+			if (error.message && /code|appid|appsecret|secret|微信登录未配置/i.test(error.message)) return DEFAULT_LOGIN_ERROR
+			if (error.message && /微信登录失败|凭证/.test(error.message)) return '微信登录凭证已失效，请重试'
+			return error.message || DEFAULT_LOGIN_ERROR
 		}
 	}
 }
@@ -156,11 +207,8 @@ export default {
 .wechat-login {
 	position: relative;
 	z-index: 2;
-	padding: 8rpx;
-	border-radius: 42rpx;
-	background: rgba(0, 0, 0, 0.12);
-	backdrop-filter: blur(18rpx);
-	-webkit-backdrop-filter: blur(18rpx);
+	display: block;
+	width: 100%;
 }
 
 .wechat-login__error {
@@ -205,10 +253,11 @@ export default {
 	display: flex;
 	width: 100%;
 	height: 106rpx;
-	margin: 34rpx 0 0;
+	margin: 0;
 	align-items: center;
 	justify-content: center;
 	border-radius: 30rpx;
+	background-color: #2f7057;
 	background: linear-gradient(90deg, #32745a, #1f6a5f);
 	box-shadow: 0 20rpx 44rpx rgba(20, 95, 70, 0.28);
 	color: #ffffff;
@@ -222,11 +271,18 @@ export default {
 	transform: scale(0.99);
 }
 
+.wechat-login__agreement-host {
+	display: block;
+	width: 100%;
+	margin-top: 26rpx;
+}
+
 .wechat-login__links {
 	display: flex;
 	padding: 28rpx 16rpx 4rpx;
 	align-items: center;
 	justify-content: space-between;
+	flex-wrap: wrap;
 	gap: 18rpx;
 	color: rgba(209, 250, 229, 0.52);
 	font-size: 24rpx;
@@ -234,7 +290,8 @@ export default {
 }
 
 .wechat-login__links text {
-	flex: 1;
+	display: block;
+	flex: 1 1 190rpx;
 	text-align: center;
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
 	<view v-if="visible" class="error-fallback">
-		<text>正在使用本地推荐内容</text>
+		<text>当前为本地示例内容，仅用于观鸟知识展示</text>
 	</view>
 </template>
 
