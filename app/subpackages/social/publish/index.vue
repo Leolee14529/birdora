@@ -1,67 +1,60 @@
 <template>
 	<view class="page-shell publish-page">
-		<AppHeader title="发布笔记" />
-		<ComingSoon emoji="✍️" />
+		<AppHeader title="社区发布" />
 
-		<!-- 原发布表单保留，开发完成后把 v-if 改回 true 并删掉上方占位头即可复活 -->
-		<template v-if="false">
-			<AppHeader title="发布笔记" action="下一步" left @action="publish" />
-			<view class="publish-page__card">
-				<PublishEditor v-model="content" :error-text="errorText" />
-				<PublishMediaGrid :images="images" @add="addImage" @remove="removeImage" />
-				<PublishTagBar />
+		<view class="publish-placeholder glass-card">
+			<view class="publish-placeholder__status">
+				<view class="publish-placeholder__status-dot"></view>
+				<text>功能调整中</text>
 			</view>
-			<PublishFooter :disabled="!content.trim()" :loading="publishing" @publish="publish" />
-		</template>
+
+			<view class="publish-placeholder__icon">
+				<text class="publish-placeholder__icon-mark">✦</text>
+			</view>
+
+			<text class="publish-placeholder__title">社区发布暂未开放</text>
+			<text class="publish-placeholder__description">
+				我们正在完善内容审核和用户保护机制。当前版本暂不提供公开发布、图片上传或内容提交功能。
+			</text>
+
+			<view class="publish-placeholder__divider"></view>
+
+			<view class="publish-placeholder__available">
+				<text class="publish-placeholder__available-title">你仍然可以</text>
+				<view class="publish-placeholder__available-item">
+					<text class="publish-placeholder__check">✓</text>
+					<text>浏览社区精选观鸟内容</text>
+				</view>
+				<view class="publish-placeholder__available-item">
+					<text class="publish-placeholder__check">✓</text>
+					<text>查看和管理个人观测记录</text>
+				</view>
+			</view>
+
+			<view class="publish-placeholder__actions">
+				<button class="primary-button" hover-class="glass-pressed" @click="openRecommend">浏览社区内容</button>
+				<button class="publish-placeholder__secondary" hover-class="glass-pressed" @click="openRecords">查看观测记录</button>
+			</view>
+		</view>
+
+		<view class="publish-page__notice">
+			<text>本页不会读取相册、上传图片或提交内容。</text>
+			<text>公开发布功能将在内容审核、举报和处置能力完善后开放。</text>
+		</view>
 	</view>
 </template>
 
 <script>
 import AppHeader from '@/components/common/AppHeader.vue'
-import ComingSoon from '@/components/common/ComingSoon.vue'
-import PublishEditor from '@/components/social/PublishEditor.vue'
-import PublishFooter from '@/components/social/PublishFooter.vue'
-import PublishMediaGrid from '@/components/social/PublishMediaGrid.vue'
-import PublishTagBar from '@/components/social/PublishTagBar.vue'
 
 export default {
-	components: { AppHeader, ComingSoon, PublishEditor, PublishFooter, PublishMediaGrid, PublishTagBar },
-	data() {
-		return {
-			content: '',
-			errorText: '',
-			publishing: false,
-			images: [
-				'/static/birdora/bird-post.jpg',
-				'/static/birdora/bulbul.jpg',
-				'/static/birdora/kingfisher.jpg'
-			]
-		}
-	},
+	components: { AppHeader },
 	methods: {
-		addImage() {
-			uni.chooseImage({
-				count: 9 - this.images.length,
-				success: (res) => {
-					this.images = this.images.concat(res.tempFilePaths)
-				}
-			})
+		openRecommend() {
+			uni.redirectTo({ url: '/pages/recommend/index' })
 		},
-		removeImage(index) {
-			this.images.splice(index, 1)
-		},
-		publish() {
-			if (!this.content.trim()) {
-				this.errorText = '请先填写观测内容'
-				return
-			}
-			this.errorText = ''
-			this.publishing = true
-			setTimeout(() => {
-				this.publishing = false
-				uni.showToast({ title: '发布成功', icon: 'success' })
-				setTimeout(() => uni.navigateBack(), 500)
-			}, 600)
+		openRecords() {
+			uni.redirectTo({ url: '/subpackages/social/records/index' })
 		}
 	}
 }
@@ -73,22 +66,148 @@ export default {
 	box-sizing: border-box;
 	min-height: 100vh;
 	flex-direction: column;
-	padding-top: calc(var(--status-bar-height) + 160rpx);
-	padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-	background: #f4f6f4;
+	gap: 28rpx;
+	padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }
 
-.publish-page__card {
+.publish-placeholder {
 	display: flex;
-	box-sizing: border-box;
-	flex: 1;
 	flex-direction: column;
-	min-height: 0;
-	margin-top: 28rpx;
-	padding: 0 28rpx;
-	border: 1rpx solid #eceeec;
-	border-radius: 28rpx;
-	background: #ffffff;
+	align-items: center;
+	padding: 40rpx 34rpx 34rpx;
 }
+
+.publish-placeholder__status {
+	display: flex;
+	align-items: center;
+	align-self: flex-start;
+	gap: 12rpx;
+	padding: 12rpx 20rpx;
+	border-radius: 999rpx;
+	background: rgba(205, 170, 90, 0.16);
+	color: #725c27;
+	font-size: 23rpx;
+	font-weight: 700;
+}
+
+.publish-placeholder__status-dot {
+	width: 12rpx;
+	height: 12rpx;
+	border-radius: 50%;
+	background: #c49b3e;
+}
+
+.publish-placeholder__icon {
+	display: flex;
+	width: 132rpx;
+	height: 132rpx;
+	margin-top: 44rpx;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: linear-gradient(145deg, rgba(62, 116, 94, 0.16), rgba(49, 95, 77, 0.08));
+	box-shadow: 0 0 0 1rpx rgba(62, 116, 94, 0.12) inset;
+}
+
+.publish-placeholder__icon-mark {
+	color: #315f4d;
+	font-size: 64rpx;
+	line-height: 1;
+}
+
+.publish-placeholder__title {
+	margin-top: 30rpx;
+	color: #111a16;
+	font-size: 42rpx;
+	font-weight: 800;
+	line-height: 1.3;
+	text-align: center;
+}
+
+.publish-placeholder__description {
+	margin-top: 18rpx;
+	color: #5f6b66;
+	font-size: 27rpx;
+	line-height: 1.7;
+	text-align: center;
+}
+
+.publish-placeholder__divider {
+	width: 100%;
+	height: 1rpx;
+	margin: 34rpx 0 28rpx;
+	background: rgba(49, 94, 77, 0.12);
+}
+
+.publish-placeholder__available {
+	display: flex;
+	width: 100%;
+	flex-direction: column;
+	gap: 16rpx;
+}
+
+.publish-placeholder__available-title {
+	margin-bottom: 2rpx;
+	color: #17231e;
+	font-size: 27rpx;
+	font-weight: 700;
+}
+
+.publish-placeholder__available-item {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+	color: #3d4a44;
+	font-size: 26rpx;
+	line-height: 1.55;
+}
+
+.publish-placeholder__check {
+	display: flex;
+	width: 34rpx;
+	height: 34rpx;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	border-radius: 50%;
+	background: rgba(49, 95, 77, 0.12);
+	color: #315f4d;
+	font-size: 22rpx;
+	font-weight: 800;
+}
+
+.publish-placeholder__actions {
+	display: flex;
+	width: 100%;
+	margin-top: 34rpx;
+	flex-direction: column;
+	gap: 18rpx;
+}
+
+.publish-placeholder__secondary {
+	display: flex;
+	width: 100%;
+	height: 88rpx;
+	align-items: center;
+	justify-content: center;
+	border: 1rpx solid rgba(49, 95, 77, 0.18);
+	border-radius: 18rpx;
+	background: rgba(255, 255, 255, 0.44);
+	color: #315f4d;
+	font-size: 29rpx;
+	font-weight: 650;
+}
+
+.publish-page__notice {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 14rpx;
+	padding: 4rpx 24rpx 0;
+	color: #6f7b75;
+	font-size: 23rpx;
+	line-height: 1.6;
+	text-align: center;
+}
+
 </style>
-                          
