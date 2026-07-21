@@ -1,5 +1,5 @@
 <template>
-	<text v-if="message" class="form-error" :class="{ 'form-error--dark': dark }">{{ message }}</text>
+	<text v-if="message" class="form-error" :class="{ 'form-error--dark': dark }" aria-role="alert">{{ message }}</text>
 </template>
 
 <script>

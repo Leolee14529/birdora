@@ -32,8 +32,8 @@ export default {
 .page-title__subtitle {
 	display: block;
 	margin-top: 13rpx;
-	color: #8b9490;
-	font-size: 23rpx;
+	color: #738078;
+	font-size: 24rpx;
 }
 
 .page-title--dark .page-title__title {
@@ -41,6 +41,6 @@ export default {
 }
 
 .page-title--dark .page-title__subtitle {
-	color: rgba(255, 255, 255, 0.5);
+	color: rgba(255, 255, 255, 0.68);
 }
 </style>

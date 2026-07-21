@@ -1,78 +1,45 @@
 <template>
 	<view class="bottom-nav">
-		<view
+		<button
+			v-for="item in items"
+			:key="item.key"
 			class="bottom-nav__item"
-			:class="{ 'bottom-nav__item--active': active === 'home' }"
+			:class="{ 'bottom-nav__item--active': active === item.key }"
 			hover-class="bottom-nav__item--pressed"
-			@click="openHome"
+			:hover-stay-time="80"
+			:aria-label="item.label"
+			:aria-current="active === item.key ? 'page' : null"
+			@click="open(item)"
 		>
-			<image
-				class="bottom-nav__icon"
-				:src="active === 'home' ? '/static/birdora/nav/home-active.svg' : '/static/birdora/nav/home.svg'"
-				mode="aspectFit"
-			/>
-			<text class="bottom-nav__label">首页</text>
-		</view>
-		<view
-			class="bottom-nav__item"
-			:class="{ 'bottom-nav__item--active': active === 'recognition' }"
-			hover-class="bottom-nav__item--pressed"
-			@click="openRecognition"
-		>
-			<image
-				class="bottom-nav__icon"
-				:src="active === 'recognition' ? '/static/birdora/nav/bird-active.svg' : '/static/birdora/nav/bird.svg'"
-				mode="aspectFit"
-			/>
-			<text class="bottom-nav__label">识鸟</text>
-		</view>
-		<view
-			class="bottom-nav__item"
-			:class="{ 'bottom-nav__item--active': active === 'diary' }"
-			hover-class="bottom-nav__item--pressed"
-			@click="openDiary"
-		>
-			<image
-				class="bottom-nav__icon"
-				:src="active === 'diary' ? '/static/birdora/nav/notebook-active.svg' : '/static/birdora/nav/notebook.svg'"
-				mode="aspectFit"
-			/>
-			<text class="bottom-nav__label">日记</text>
-		</view>
-		<view
-			class="bottom-nav__item"
-			:class="{ 'bottom-nav__item--active': active === 'profile' }"
-			hover-class="bottom-nav__item--pressed"
-			@click="openProfile"
-		>
-			<image
-				class="bottom-nav__icon"
-				:src="active === 'profile' ? '/static/birdora/nav/profile-active.svg' : '/static/birdora/nav/profile.svg'"
-				mode="aspectFit"
-			/>
-			<text class="bottom-nav__label">我的</text>
-		</view>
+			<view class="bottom-nav__content">
+				<image class="bottom-nav__icon" :src="active === item.key ? item.activeIcon : item.icon" mode="aspectFit" aria-hidden="true" />
+				<text class="bottom-nav__label">{{ item.label }}</text>
+			</view>
+		</button>
 	</view>
 </template>
 
 <script>
+import { redirect, ROUTES } from '@/common/routes.js'
+
 export default {
 	name: 'BottomNav',
 	props: {
 		active: { type: String, default: 'home' }
 	},
+	data() {
+		return {
+			items: [
+				{ key: 'home', label: '首页', url: ROUTES.HOME, icon: '/static/birdora/nav/home.svg', activeIcon: '/static/birdora/nav/home-active.svg' },
+				{ key: 'recognition', label: '识鸟', url: ROUTES.RECOGNITION, icon: '/static/birdora/nav/bird.svg', activeIcon: '/static/birdora/nav/bird-active.svg' },
+				{ key: 'diary', label: '日记', url: ROUTES.DIARY, icon: '/static/birdora/nav/notebook.svg', activeIcon: '/static/birdora/nav/notebook-active.svg' },
+				{ key: 'profile', label: '我的', url: ROUTES.PROFILE, icon: '/static/birdora/nav/profile.svg', activeIcon: '/static/birdora/nav/profile-active.svg' }
+			]
+		}
+	},
 	methods: {
-		openHome() {
-			if (this.active !== 'home') uni.redirectTo({ url: '/pages/home/index' })
-		},
-		openRecognition() {
-			if (this.active !== 'recognition') uni.navigateTo({ url: '/subpackages/recognition/index' })
-		},
-		openDiary() {
-			if (this.active !== 'diary') uni.redirectTo({ url: '/pages/diary/index' })
-		},
-		openProfile() {
-			if (this.active !== 'profile') uni.redirectTo({ url: '/pages/profile/index' })
+		open(item) {
+			if (this.active !== item.key) redirect(item.url)
 		}
 	}
 }
@@ -105,41 +72,45 @@ export default {
 	width: 100%;
 	min-width: 0;
 	height: 76rpx;
-	padding-top: 4rpx;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--bd-radius-pill, 999rpx);
+	color: #686d6a;
+	line-height: 1;
+}
+
+.bottom-nav__content {
+	display: flex;
+	width: 128rpx;
+	height: 64rpx;
 	align-items: center;
 	justify-content: center;
 	flex-direction: column;
-	border-radius: 999rpx;
-	color: #686d6a;
-	transition: transform 0.16s ease-out;
-}
-
-.bottom-nav__item--active {
-	width: 128rpx;
-	height: 64rpx;
-	margin-top: 6rpx;
-	padding-top: 2rpx;
-	justify-self: center;
-	background: #e2ecde;
 	border-radius: 18rpx;
-	box-shadow: 0 5rpx 14rpx rgba(35, 79, 61, 0.09), 0 0 0 1rpx rgba(49, 94, 77, 0.05) inset;
-	color: #0d513e;
+	transition: opacity var(--bd-motion-fast, 0.16s ease-out), transform var(--bd-motion-fast, 0.16s ease-out);
 }
 
-.bottom-nav__item--pressed {
-	transform: scale(0.95);
+.bottom-nav__item--active .bottom-nav__content {
+	background: #e2ecde;
+	box-shadow: 0 5rpx 14rpx rgba(35, 79, 61, 0.09), 0 0 0 1rpx rgba(49, 94, 77, 0.05) inset;
+	color: var(--bd-brand-800, #0d513e);
+}
+
+.bottom-nav__item--pressed .bottom-nav__content {
+	opacity: 0.82;
+	transform: scale(0.96);
 }
 
 .bottom-nav__icon {
 	display: block;
-	width: 34rpx;
-	height: 34rpx;
-	flex: 0 0 34rpx;
+	width: 36rpx;
+	height: 36rpx;
+	flex: 0 0 36rpx;
 }
 
 .bottom-nav__label {
 	margin-top: 0;
-	font-size: 21rpx;
+	font-size: 23rpx;
 	font-weight: 500;
 	line-height: 1.1;
 	white-space: nowrap;

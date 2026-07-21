@@ -24,6 +24,9 @@
 		"setting": {
 			"urlCheck": true
 		},
+		"optimization": {
+			"subPackages": true
+		},
 		"usingComponents": true
 	},
 	"h5": {

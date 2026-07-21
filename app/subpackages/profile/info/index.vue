@@ -2,7 +2,13 @@
 	<view class="profile-page">
 		<DetailNav title="个人信息" />
 
-		<view class="content">
+		<view v-if="!loggedIn" class="login-gate">
+			<text class="login-gate__title">登录后查看个人信息</text>
+			<text class="login-gate__description">个人资料、头像和观鸟统计只对当前登录账号显示。</text>
+			<button class="login-gate__button" hover-class="button-hover" @click="openLogin">去登录</button>
+		</view>
+
+		<view v-else class="content">
 			<UserSummary :profile="profile" @camera="onCamera" />
 			<view class="card-gap">
 				<InfoPanel :rows="rows" :today="today" @select="onSelect" @change="onPickerChange" />
@@ -12,7 +18,7 @@
 			</view>
 		</view>
 
-		<view v-if="privacyVisible" class="privacy-mask">
+		<view v-if="loggedIn && privacyVisible" class="privacy-mask">
 			<view class="privacy-dialog">
 				<text class="privacy-title">头像图片授权说明</text>
 				<text class="privacy-desc">我们需要获取你选中的照片，用于设置并展示账号头像。图片仅在你确认选择后上传。</text>
@@ -43,6 +49,10 @@ import {
 	syncPendingAvatar,
 	syncAllProfileChanges
 } from '@/common/user.js'
+import { getToken } from '@/common/request.js'
+
+const INFO_URL = '/subpackages/profile/info/index'
+const EDITABLE_FIELDS = new Set(['publicId', 'nickname', 'gender', 'birthday', 'region', 'signature'])
 
 function todayText() {
 	const d = new Date()
@@ -53,11 +63,13 @@ function todayText() {
 export default {
 	components: { DetailNav, UserSummary, InfoPanel, StatsPanel },
 	data() {
+		const loggedIn = Boolean(getToken())
 		return {
+			loggedIn,
 			statsTitle: '观鸟数据概览',
-			profile,
-			rows: profileRows,
-			stats: profileStats,
+			profile: { ...profile },
+			rows: loggedIn ? profileRows.map((item) => ({ ...item })) : [],
+			stats: loggedIn ? profileStats.map((item) => ({ ...item })) : [],
 			statsRaw: {},
 			today: todayText(),
 			saving: false,
@@ -65,30 +77,74 @@ export default {
 		}
 	},
 	onShow() {
-		this.loadInfo()
+		this.syncSessionView()
 	},
 	methods: {
-		// 向后端拉真实个人信息；失败时保留静态兜底，不打断页面
+		syncSessionView() {
+			if (!getToken()) {
+				this.resetPrivateView()
+				return
+			}
+			this.loggedIn = true
+			const cached = getCachedUser()
+			if (Object.keys(cached).length) this.applyUser(cached)
+			this.loadInfo()
+		},
+		resetPrivateView() {
+			this.loggedIn = false
+			this.profile = { ...profile }
+			this.rows = []
+			this.stats = []
+			this.statsRaw = {}
+			this.saving = false
+			this.privacyVisible = false
+		},
+		openLogin() {
+			const url = `/pages/auth/welcome?redirect=${encodeURIComponent(INFO_URL)}`
+			uni.navigateTo({
+				url,
+				fail: () => uni.redirectTo({ url })
+			})
+		},
+		ensureLoggedIn() {
+			if (getToken()) return true
+			this.resetPrivateView()
+			return false
+		},
+		// 向后端拉真实个人信息；网络异常时只保留当前账号缓存，401 立即清空视图。
 		async loadInfo() {
+			const sessionToken = getToken()
+			if (!sessionToken) {
+				this.resetPrivateView()
+				return
+			}
 			try {
 				await syncAllProfileChanges()
 				const info = await fetchProfileInfo()
-				this.applyInfo(info)
+				if (getToken() === sessionToken) this.applyInfo(info)
 			} catch (e) {
-				this.applyUser(getCachedUser())
+				if (!getToken() || e.statusCode === 401) {
+					this.resetPrivateView()
+					return
+				}
+				const cached = getCachedUser()
+				if (Object.keys(cached).length) this.applyUser(cached)
 			}
 		},
 		applyInfo(info) {
+			if (!getToken() || !info) return
+			this.loggedIn = true
 			this.profile = info.profile
 			this.rows = info.rows
 			this.stats = info.stats
 			this.statsRaw = info.rawStats || this.statsRaw
 		},
 		applyUser(user) {
-			if (!user || !Object.keys(user).length) return
+			if (!getToken() || !user || !Object.keys(user).length) return
 			this.applyInfo(buildProfileInfo(user, this.statsRaw))
 		},
 		onCamera() {
+			if (!this.ensureLoggedIn()) return
 			if (typeof wx !== 'undefined' && wx.getPrivacySetting) {
 				wx.getPrivacySetting({
 					success: ({ needAuthorization }) => {
@@ -102,6 +158,7 @@ export default {
 			this.chooseAvatar()
 		},
 		onPrivacyAgree(event) {
+			if (!this.ensureLoggedIn()) return
 			const message = event?.detail?.errMsg || ''
 			if (message && !message.endsWith(':ok')) {
 				uni.showToast({ title: '未获得隐私授权', icon: 'none' })
@@ -114,6 +171,7 @@ export default {
 			uni.navigateTo({ url: '/pages/legal/document?type=privacy' })
 		},
 		chooseAvatar() {
+			if (!this.ensureLoggedIn()) return
 			uni.chooseImage({
 				count: 1,
 				sizeType: ['compressed'],
@@ -121,22 +179,30 @@ export default {
 				success: async (res) => {
 					try {
 						await persistAvatarFile(res.tempFilePaths[0])
+						if (!this.ensureLoggedIn()) return
 						this.applyUser(getCachedUser())
 						try {
 							const user = await syncPendingAvatar()
+							if (!this.ensureLoggedIn()) return
 							this.applyUser(user)
 							uni.showToast({ title: '头像已保存', icon: 'success' })
 						} catch (e) {
-							uni.showToast({ title: '头像已保存到本地，联网后同步', icon: 'none', duration: 2500 })
+							if (!getToken() || e.statusCode === 401) {
+								this.resetPrivateView()
+								uni.showToast({ title: '登录已过期，请重新登录', icon: 'none' })
+							} else {
+								uni.showToast({ title: '头像已保存到本地，联网后同步', icon: 'none', duration: 2500 })
+							}
 						}
 					} catch (e) {
-						uni.showToast({ title: e.message || '头像保存失败', icon: 'none' })
+						if (!getToken() || e.statusCode === 401) this.resetPrivateView()
+						else uni.showToast({ title: e.message || '头像保存失败', icon: 'none' })
 					}
 				}
 			})
 		},
 		onSelect(item) {
-			if (!item || this.saving) return
+			if (!this.ensureLoggedIn() || !item || this.saving || !EDITABLE_FIELDS.has(item.key)) return
 			uni.showModal({
 				title: `修改${item.label}`,
 				content: item.value === '未设置' ? '' : String(item.value),
@@ -149,6 +215,7 @@ export default {
 			})
 		},
 		onPickerChange({ item, value }) {
+			if (!this.ensureLoggedIn() || !item || !EDITABLE_FIELDS.has(item.key)) return
 			this.saveField(item, item.editor === 'gender' && value === '未设置' ? null : value)
 		},
 		validateField(item, rawValue) {
@@ -159,23 +226,28 @@ export default {
 			}
 			if (item.key === 'nickname' && (!value || [...value].length > 30)) return { error: '昵称需要 1–30 个字符' }
 			if (item.key === 'signature' && [...String(value)].length > 100) return { error: '个性签名最多 100 个字符' }
-			if (item.key === 'level') {
-				const level = Number(value)
-				if (!Number.isInteger(level) || level < 1 || level > 999) return { error: '等级需要是 1–999 的整数' }
-				return { value: level }
-			}
 			return { value }
 		},
 		async saveField(item, rawValue) {
+			if (!this.ensureLoggedIn() || !EDITABLE_FIELDS.has(item.key)) return
 			const checked = this.validateField(item, rawValue)
 			if (checked.error) {
 				uni.showToast({ title: checked.error, icon: 'none' })
 				return
 			}
 			this.saving = true
-			const result = await saveProfilePatch({ [item.key]: checked.value })
+			let result
+			try {
+				result = await saveProfilePatch({ [item.key]: checked.value })
+			} finally {
+				this.saving = false
+			}
+			if (result.unauthorized || !getToken()) {
+				this.resetPrivateView()
+				uni.showToast({ title: '登录已过期，请重新登录', icon: 'none' })
+				return
+			}
 			this.applyUser(result.user)
-			this.saving = false
 			if (result.synced) {
 				uni.showToast({ title: '保存成功', icon: 'success' })
 			} else if (result.permanent) {
@@ -188,90 +260,4 @@ export default {
 }
 </script>
 
-<style scoped>
-.profile-page {
-	min-height: 100vh;
-	padding-top: var(--status-bar-height);
-	padding-bottom: calc(24rpx + constant(safe-area-inset-bottom));
-	padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-	background: #f7f8fa;
-}
-
-.content {
-	padding: 12rpx 28rpx 0;
-}
-
-.card-gap {
-	margin-top: 24rpx;
-}
-
-.privacy-mask {
-	position: fixed;
-	inset: 0;
-	z-index: 100;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	padding: 40rpx;
-	background: rgba(0, 0, 0, 0.48);
-}
-
-.privacy-dialog {
-	width: 100%;
-	padding: 38rpx 34rpx 30rpx;
-	border-radius: 28rpx;
-	background: #ffffff;
-}
-
-.privacy-title,
-.privacy-desc,
-.privacy-link {
-	display: block;
-}
-
-.privacy-title {
-	color: #17231e;
-	font-size: 32rpx;
-	font-weight: 700;
-}
-
-.privacy-desc {
-	margin-top: 20rpx;
-	color: #5f6d66;
-	font-size: 25rpx;
-	line-height: 1.75;
-}
-
-.privacy-link {
-	margin-top: 18rpx;
-	color: #347259;
-	font-size: 24rpx;
-}
-
-.privacy-actions {
-	display: grid;
-	margin-top: 30rpx;
-	grid-template-columns: 1fr 1fr;
-	gap: 18rpx;
-}
-
-.privacy-cancel,
-.privacy-agree {
-	display: flex;
-	height: 78rpx;
-	align-items: center;
-	justify-content: center;
-	border-radius: 15rpx;
-	font-size: 25rpx;
-}
-
-.privacy-cancel {
-	background: #eef1ef;
-	color: #66736c;
-}
-
-.privacy-agree {
-	background: #376f57;
-	color: #ffffff;
-}
-</style>
+<style scoped src="./index.css"></style>

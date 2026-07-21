@@ -15,6 +15,7 @@
 <script>
 import WelcomeBrand from '@/components/auth/WelcomeBrand.vue'
 import WechatLoginPanel from '@/components/auth/WechatLoginPanel.vue'
+import { navigate, ROUTES, safeInternalRoute, withQuery } from '@/common/routes.js'
 
 export default {
 	components: { WelcomeBrand, WechatLoginPanel },
@@ -22,18 +23,14 @@ export default {
 		return { redirect: '' }
 	},
 	onLoad(options) {
-		try {
-			this.redirect = options && options.redirect ? decodeURIComponent(options.redirect) : ''
-		} catch (error) {
-			this.redirect = ''
-		}
+		this.redirect = safeInternalRoute(options && options.redirect)
 	},
 	methods: {
 		openLogin() {
-			uni.navigateTo({ url: '/subpackages/auth/login/index' })
+			navigate(withQuery(ROUTES.AUTH_LOGIN, { redirect: this.redirect }))
 		},
 		openRegister() {
-			uni.navigateTo({ url: '/subpackages/auth/birth/index' })
+			navigate(withQuery(ROUTES.AUTH_BIRTH, { redirect: this.redirect }))
 		}
 	}
 }

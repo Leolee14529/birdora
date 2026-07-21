@@ -7,10 +7,10 @@
 		<view class="ai-card__content">
 			<view class="ai-card__badge"><text>AI</text></view>
 			<text class="ai-card__title">从照片认识鸟类</text>
-			<text class="ai-card__desc">选择相册中的鸟类照片，获得三个候选结果</text>
+			<text class="ai-card__desc">拍照或从相册选择，获得三个鸟种候选结果</text>
 			<view class="ai-card__action glass-pill">
 				<text>开始识别</text>
-				<text class="ai-card__arrow">›</text>
+				<image class="ai-card__arrow" src="/static/birdora/profile/caret-right.svg" mode="aspectFit" aria-hidden="true" />
 			</view>
 		</view>
 	</view>
@@ -146,8 +146,8 @@ export default {
 }
 
 .ai-card__arrow {
+	width: 24rpx;
+	height: 24rpx;
 	margin-left: 10rpx;
-	font-size: 34rpx;
-	line-height: 1;
 }
 </style>

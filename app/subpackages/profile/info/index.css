@@ -1,0 +1,125 @@
+.profile-page {
+	min-height: 100vh;
+	padding-top: var(--status-bar-height);
+	padding-bottom: calc(24rpx + constant(safe-area-inset-bottom));
+	padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+	background: #f7f8fa;
+}
+
+.content {
+	padding: 12rpx 28rpx 0;
+}
+
+.card-gap {
+	margin-top: 24rpx;
+}
+
+.login-gate {
+	display: flex;
+	margin: 28rpx 28rpx 0;
+	padding: 54rpx 38rpx;
+	align-items: center;
+	justify-content: center;
+	flex-direction: column;
+	border-radius: 24rpx;
+	background: #ffffff;
+	box-shadow: 0 12rpx 38rpx rgba(26, 35, 45, 0.07);
+	text-align: center;
+}
+
+.login-gate__title {
+	color: #17352a;
+	font-size: 34rpx;
+	font-weight: 800;
+}
+
+.login-gate__description {
+	margin-top: 16rpx;
+	color: #69776f;
+	font-size: 24rpx;
+	line-height: 1.6;
+}
+
+.login-gate__button {
+	display: flex;
+	height: 76rpx;
+	margin: 30rpx 0 0;
+	padding: 0 34rpx;
+	align-items: center;
+	justify-content: center;
+	border-radius: 20rpx;
+	background: #376f57;
+	color: #ffffff;
+	font-size: 25rpx;
+	font-weight: 750;
+}
+
+.privacy-mask {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 40rpx;
+	background: rgba(0, 0, 0, 0.48);
+}
+
+.privacy-dialog {
+	width: 100%;
+	padding: 38rpx 34rpx 30rpx;
+	border-radius: 28rpx;
+	background: #ffffff;
+}
+
+.privacy-title,
+.privacy-desc,
+.privacy-link {
+	display: block;
+}
+
+.privacy-title {
+	color: #17231e;
+	font-size: 32rpx;
+	font-weight: 700;
+}
+
+.privacy-desc {
+	margin-top: 20rpx;
+	color: #5f6d66;
+	font-size: 25rpx;
+	line-height: 1.75;
+}
+
+.privacy-link {
+	margin-top: 18rpx;
+	color: #347259;
+	font-size: 24rpx;
+}
+
+.privacy-actions {
+	display: grid;
+	margin-top: 30rpx;
+	grid-template-columns: 1fr 1fr;
+	gap: 18rpx;
+}
+
+.privacy-cancel,
+.privacy-agree {
+	display: flex;
+	height: 78rpx;
+	align-items: center;
+	justify-content: center;
+	border-radius: 15rpx;
+	font-size: 25rpx;
+}
+
+.privacy-cancel {
+	background: #eef1ef;
+	color: #66736c;
+}
+
+.privacy-agree {
+	background: #376f57;
+	color: #ffffff;
+}

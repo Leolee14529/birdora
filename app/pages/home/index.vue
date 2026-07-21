@@ -11,22 +11,8 @@
 			</view>
 		</view>
 
-		<view class="section-row">
-			<view>
-				<text class="section-kicker">BIRD GUIDE</text>
-				<text class="section-heading">鸟类百科</text>
-			</view>
-			<text class="section-link" @click="openSpeciesIndex">查看全部</text>
-		</view>
+		<view class="section-row" aria-hidden="true"></view>
 		<BirdSpeciesScroll :birds="birds" @select="openSpecies" />
-
-		<view class="section-row ai-heading">
-			<view>
-				<text class="section-kicker">IDENTIFY</text>
-				<text class="section-heading">从照片认识一只鸟</text>
-			</view>
-		</view>
-		<AiIdentifyCard @select="openRecognition" />
 
 		<view class="diary-card glass-card" hover-class="glass-pressed" @click="openDiary">
 			<view class="diary-card__mark">记</view>
@@ -36,7 +22,6 @@
 			</view>
 			<text class="diary-card__action">打开</text>
 		</view>
-
 		<BottomNav active="home" />
 	</view>
 </template>
@@ -46,16 +31,15 @@ import BottomNav from '@/components/common/BottomNav.vue'
 import BirdSpeciesScroll from '@/components/home/BirdSpeciesScroll.vue'
 import HomeHeader from '@/components/home/HomeHeader.vue'
 import HomeHeroCard from '@/components/home/HomeHeroCard.vue'
-import AiIdentifyCard from '@/components/home/AiIdentifyCard.vue'
 import { fallbackBirds, fetchHotBirds } from '@/common/homeBirds.js'
+import { navigate, ROUTES, switchPrimary, withQuery } from '@/common/routes.js'
 
 export default {
 	components: {
 		BirdSpeciesScroll,
 		BottomNav,
 		HomeHeader,
-		HomeHeroCard,
-		AiIdentifyCard
+		HomeHeroCard
 	},
 	data() {
 		return {
@@ -80,20 +64,20 @@ export default {
 			}
 		},
 		openRecognition() {
-			uni.navigateTo({ url: '/subpackages/recognition/index' })
+			switchPrimary(ROUTES.RECOGNITION)
 		},
 		openSpeciesIndex() {
-			uni.navigateTo({ url: '/subpackages/species/index' })
+			navigate(ROUTES.SPECIES)
 		},
 		openSpecies(bird) {
 			if (!bird || !bird.id) {
 				this.openSpeciesIndex()
 				return
 			}
-			uni.navigateTo({ url: '/subpackages/species/detail?id=' + bird.id })
+			navigate(withQuery(ROUTES.SPECIES_DETAIL, { id: bird.id }))
 		},
 		openDiary() {
-			uni.redirectTo({ url: '/pages/diary/index' })
+			switchPrimary(ROUTES.DIARY)
 		}
 	}
 }
@@ -105,39 +89,13 @@ export default {
 }
 
 .section-row {
-	display: flex;
-	margin: 62rpx 0 28rpx;
-	align-items: center;
-	justify-content: space-between;
-}
-
-.section-row > view {
-	display: flex;
-	flex-direction: column;
-}
-
-.section-kicker {
-	margin-bottom: 6rpx;
-	color: #6f8f7d;
-	font-size: 18rpx;
-	font-weight: 800;
-	letter-spacing: 3rpx;
-}
-
-.section-link {
-	padding: 12rpx 0 12rpx 24rpx;
-	color: #315e4d;
-	font-size: 23rpx;
-	font-weight: 700;
-}
-
-.ai-heading {
-	margin: 44rpx 0 18rpx;
+	min-height: var(--bd-space-3, 24rpx);
+	margin: var(--bd-space-3, 24rpx) 0 var(--bd-space-2, 16rpx);
 }
 
 .journey {
 	display: grid;
-	margin-top: -14rpx;
+	margin-top: var(--bd-space-2, 16rpx);
 	padding: 26rpx 18rpx;
 	grid-template-columns: repeat(3, 1fr);
 }
@@ -190,7 +148,7 @@ export default {
 	align-items: center;
 	justify-content: center;
 	border-radius: 22rpx;
-	background: #315e4d;
+	background: var(--bd-brand-700, #315e4d);
 	color: #ffffff;
 	font-size: 29rpx;
 	font-weight: 800;

@@ -29,27 +29,9 @@
 <script>
 import AgreementRow from '@/components/common/AgreementRow.vue'
 import { clearSession, getWechatLoginErrorMessage, loginWithWechat } from '@/common/auth.js'
+import { relaunch, ROUTES, safeInternalRoute } from '@/common/routes.js'
 
-const HOME_URL = '/pages/home/index'
-const ALLOWED_REDIRECTS = new Set([
-	'/pages/home/index',
-	'/pages/diary/index',
-	'/pages/device/index',
-	'/pages/profile/index',
-	'/subpackages/diary/detail',
-	'/subpackages/species/index',
-	'/subpackages/species/detail',
-	'/subpackages/device/unpaired/index',
-	'/subpackages/device/pairing/index',
-	'/subpackages/device/connected/index',
-	'/subpackages/assets/review/index',
-	'/subpackages/assets/review/detail',
-	'/subpackages/map/overview',
-	'/subpackages/profile/info/index',
-	'/subpackages/profile/achievement/index',
-	'/subpackages/profile/settings/index',
-	'/subpackages/recognition/index'
-])
+const HOME_URL = ROUTES.HOME || '/pages/home/index'
 
 export default {
 	name: 'WechatLoginPanel',
@@ -92,10 +74,9 @@ export default {
 		},
 		goNext() {
 			const target = this.getSafeRedirect() || this.getSafeFallback()
-			uni.reLaunch({
-				url: target,
+			relaunch(target, {
 				fail: () => {
-					if (target !== HOME_URL) uni.reLaunch({ url: HOME_URL })
+					if (target !== HOME_URL) relaunch(HOME_URL)
 				}
 			})
 		},
@@ -106,19 +87,7 @@ export default {
 			return this.getSafeInternalUrl(this.fallbackUrl) || HOME_URL
 		},
 		getSafeInternalUrl(value) {
-			let target = ''
-			try {
-				target = decodeURIComponent(value || '')
-			} catch (error) {
-				return ''
-			}
-			target = target.trim()
-			if (!target || target.includes('://') || target.startsWith('//') || target.includes('..') || target.includes('#')) return ''
-			const queryIndex = target.indexOf('?')
-			const path = queryIndex === -1 ? target : target.slice(0, queryIndex)
-			const query = queryIndex === -1 ? '' : target.slice(queryIndex + 1)
-			if (!ALLOWED_REDIRECTS.has(path)) return ''
-			return query ? `${path}?${query}` : path
+			return safeInternalRoute(value)
 		},
 		toggleAgreement() {
 			this.agreed = !this.agreed
@@ -138,7 +107,7 @@ export default {
 		enterGuest() {
 			clearSession()
 			this.$emit('guest')
-			uni.reLaunch({ url: HOME_URL })
+			relaunch(HOME_URL)
 		}
 	}
 }

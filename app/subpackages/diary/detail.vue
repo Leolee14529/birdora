@@ -9,7 +9,7 @@
 		</view>
 		<template v-else-if="entry">
 			<view class="cover-card">
-				<image class="cover-card__image" :src="entry.image" mode="aspectFill" />
+				<PrivateMediaImage class="cover-card__image" :src="entry.image" />
 				<view class="cover-card__shade"></view>
 				<view class="cover-card__copy">
 					<text class="cover-card__date">{{ entry.dateText }}</text>
@@ -43,10 +43,12 @@
 
 <script>
 import AppHeader from '@/components/common/AppHeader.vue'
+import PrivateMediaImage from '@/components/common/PrivateMediaImage.vue'
 import { deleteDiaryEntry, fetchDiaryDetail, saveDiaryEntry } from '@/common/diary.js'
+import { ROUTES, switchPrimary } from '@/common/routes.js'
 
 export default {
-	components: { AppHeader },
+	components: { AppHeader, PrivateMediaImage },
 	data() {
 		return {
 			id: '',
@@ -116,7 +118,7 @@ export default {
 					try {
 						await deleteDiaryEntry(this.id)
 						uni.showToast({ title: '已删除', icon: 'success' })
-						setTimeout(() => uni.redirectTo({ url: '/pages/diary/index' }), 400)
+						setTimeout(() => switchPrimary(ROUTES.DIARY), 400)
 					} catch (error) {
 						this.errorText = error.message || '删除失败'
 						this.deleting = false

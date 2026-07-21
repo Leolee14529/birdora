@@ -1,6 +1,11 @@
 <template>
 	<view class="record-card" hover-class="record-card--pressed" @click="$emit('open', record)">
-		<image class="record-card__image" :src="record.image" mode="aspectFill" />
+		<PrivateMediaImage
+			class="record-card__image"
+			:src="record.image"
+			fallback="/subpackages/assets/static/birdora/review/review-thumb-1.jpg"
+			:aria-label="`${record.title || '观鸟记录'}的私人复盘照片`"
+		/>
 		<view class="record-card__body">
 			<view class="record-card__top">
 				<text class="record-card__title">{{ record.title }}</text>
@@ -15,8 +20,11 @@
 </template>
 
 <script>
+import PrivateMediaImage from '@/components/common/PrivateMediaImage.vue'
+
 export default {
 	name: 'ReviewRecordCard',
+	components: { PrivateMediaImage },
 	props: {
 		record: { type: Object, required: true }
 	},

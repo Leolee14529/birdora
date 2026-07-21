@@ -1,91 +1,120 @@
 <template>
 	<view class="page-shell species-detail">
-		<AppHeader title="鸟种资料" left />
+		<AppHeader :title="copy.detail.title" left />
 
-		<view v-if="loading" class="state-card glass-card">正在读取鸟种资料…</view>
-		<view v-else-if="errorText" class="state-card glass-card">
-			<text>{{ errorText }}</text>
-			<button class="state-card__retry" @click="load">重新加载</button>
-		</view>
+		<AsyncStatePanel v-if="loading" class="detail-state" state="loading" :title="copy.detail.loading" />
+		<AsyncStatePanel v-else-if="errorText" class="detail-state" state="error" :title="copy.detail.loadError" :description="errorText" :action-label="copy.detail.retry" @action="load" />
 		<template v-else-if="species">
 			<view class="portrait-card">
-				<view v-if="!species.hasSpeciesPhoto" class="portrait-card__generic"></view>
-				<image v-if="species.hasSpeciesPhoto" class="portrait-card__image" :src="species.image" mode="aspectFill" />
-				<text v-else class="portrait-card__monogram">B</text>
+				<SpeciesImage class="portrait-card__image" :src="species.image" :fallback-src="species.fallbackImage" :name="species.name" :has-photo="species.hasSpeciesPhoto" @state-change="handlePhotoState" />
 				<view class="portrait-card__shade"></view>
 				<view class="portrait-card__copy">
-					<text class="portrait-card__kicker">BIRD SPECIES</text>
+					<text class="portrait-card__kicker">{{ copy.detail.kicker }}</text>
 					<text class="portrait-card__name">{{ species.name }}</text>
-					<text class="portrait-card__latin">{{ species.latin || '学名待补充' }}</text>
+					<text class="portrait-card__latin">{{ species.latin || copy.common.missingScientificName }}</text>
 				</view>
+			</view>
+			<view
+				v-if="photoImageState === 'primary' && species.hasRemotePhoto && species.imageAttribution && (species.imageAttribution.author || species.imageAttribution.sourceUrl || species.imageAttribution.licenseCode || species.imageAttribution.licenseUrl)"
+				class="image-credit glass-card"
+			>
+				<text class="image-credit__title">{{ copy.detail.imageCreditTitle }}</text>
+				<text v-if="species.imageAttribution.author" class="image-credit__item">{{ copy.detail.imageAuthor }} · {{ species.imageAttribution.author }}</text>
+				<text v-if="species.imageAttribution.sourceUrl" class="image-credit__item">{{ copy.detail.imageSource }} · {{ species.imageAttribution.sourceUrl }}</text>
+				<text v-if="species.imageAttribution.licenseCode" class="image-credit__item">{{ copy.detail.imageLicense }} · {{ species.imageAttribution.licenseCode }}</text>
+				<text v-if="species.imageAttribution.licenseUrl" class="image-credit__item">{{ copy.detail.imageLicenseUrl }} · {{ species.imageAttribution.licenseUrl }}</text>
 			</view>
 
 			<view class="taxonomy glass-card">
-				<view v-for="item in taxonomy" :key="item.label" class="taxonomy__row">
-					<text class="taxonomy__label">{{ item.label }}</text>
-					<text class="taxonomy__value">{{ item.value || '暂无资料' }}</text>
+				<view class="taxonomy__row">
+					<text class="taxonomy__label">{{ copy.detail.taxonomy.commonName }}</text>
+					<text class="taxonomy__value">{{ species.comName || copy.common.missingValue }}</text>
+				</view>
+				<view class="taxonomy__row">
+					<text class="taxonomy__label">{{ copy.detail.taxonomy.scientificName }}</text>
+					<text class="taxonomy__value taxonomy__value--latin">{{ species.sciName || copy.common.missingValue }}</text>
+				</view>
+				<view class="taxonomy__row">
+					<text class="taxonomy__label">{{ copy.detail.taxonomy.family }}</text>
+					<text class="taxonomy__value">{{ species.familyComName || copy.common.missingValue }}</text>
+				</view>
+				<view class="taxonomy__row">
+					<text class="taxonomy__label">{{ copy.detail.taxonomy.order }}</text>
+					<text class="taxonomy__value">{{ species.orderName || copy.common.missingValue }}</text>
+				</view>
+				<view class="taxonomy__row">
+					<text class="taxonomy__label">{{ copy.detail.taxonomy.speciesCode }}</text>
+					<text class="taxonomy__value">{{ species.speciesCode || copy.common.missingValue }}</text>
 				</view>
 			</view>
 
 			<view class="source-note glass-card">
-				<text class="source-note__title">资料说明</text>
-				<text class="source-note__desc">当前展示服务器鸟种目录中的分类信息，不补写未经核实的习性、分布或保护等级。</text>
+				<text class="source-note__title">{{ copy.detail.sourceTitle }}</text>
+				<text class="source-note__desc">{{ copy.detail.sourceDescription }}</text>
 			</view>
 
-			<button class="primary-button identify-button" @click="openRecognition">用照片识别鸟种</button>
+			<button class="primary-button identify-button" @click="openRecognition">{{ copy.detail.identify }}</button>
 		</template>
 	</view>
 </template>
 
 <script>
 import AppHeader from '@/components/common/AppHeader.vue'
+import AsyncStatePanel from '@/components/common/AsyncStatePanel.vue'
+import SpeciesImage from '@/components/common/SpeciesImage.vue'
 import { fetchSpeciesDetail } from '@/common/species.js'
+import { getSpeciesCopy } from '@/common/localization.js'
+import { ROUTES, switchPrimary } from '@/common/routes.js'
 
 export default {
-	components: { AppHeader },
+	components: { AppHeader, AsyncStatePanel, SpeciesImage },
 	data() {
 		return {
+			copy: getSpeciesCopy(),
 			id: '',
 			species: null,
 			loading: true,
-			errorText: ''
-		}
-	},
-	computed: {
-		taxonomy() {
-			if (!this.species) return []
-			return [
-				{ label: '中文名', value: this.species.comName },
-				{ label: '学名', value: this.species.sciName },
-				{ label: '科', value: this.species.familyComName },
-				{ label: '目', value: this.species.orderName },
-				{ label: '物种编码', value: this.species.speciesCode }
-			]
+			errorText: '',
+			photoImageState: 'loading'
 		}
 	},
 	onLoad(options) {
 		this.id = options.id || ''
 		this.load()
 	},
+	onReady() {
+		uni.pageScrollTo({ scrollTop: 0, duration: 0 })
+	},
+	onShow() {
+		this.copy = getSpeciesCopy()
+	},
 	methods: {
+		resetScroll() {
+			uni.pageScrollTo({ scrollTop: 0, duration: 0 })
+		},
 		async load() {
 			if (!this.id) {
 				this.loading = false
-				this.errorText = '缺少鸟种编号'
+				this.errorText = this.copy.detail.missingId
 				return
 			}
 			this.loading = true
 			this.errorText = ''
+			this.photoImageState = 'loading'
 			try {
 				this.species = await fetchSpeciesDetail(this.id)
 			} catch (error) {
-				this.errorText = error.message || '鸟种资料加载失败'
+				this.errorText = error.message || this.copy.detail.loadError
 			} finally {
 				this.loading = false
+				this.$nextTick(() => this.resetScroll())
 			}
 		},
+		handlePhotoState(state) {
+			this.photoImageState = state
+		},
 		openRecognition() {
-			uni.navigateTo({ url: '/subpackages/recognition/index' })
+			switchPrimary(ROUTES.RECOGNITION)
 		}
 	}
 }
@@ -96,18 +125,8 @@ export default {
 	padding-top: calc(var(--status-bar-height) + 22rpx);
 }
 
-.state-card {
-	display: flex;
+.detail-state {
 	margin-top: 28rpx;
-	padding: 34rpx;
-	flex-direction: column;
-	color: #52655b;
-}
-
-.state-card__retry {
-	margin-top: 18rpx;
-	color: #315e4d;
-	font-weight: 800;
 }
 
 .portrait-card {
@@ -120,27 +139,11 @@ export default {
 }
 
 .portrait-card__image,
-.portrait-card__shade,
-.portrait-card__generic {
+.portrait-card__shade {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
-}
-
-.portrait-card__generic {
-	background: linear-gradient(145deg, #244e3e, #6f8f7d);
-}
-
-.portrait-card__monogram {
-	position: absolute;
-	top: 96rpx;
-	right: 0;
-	left: 0;
-	color: rgba(255, 255, 255, 0.28);
-	font-size: 190rpx;
-	font-weight: 850;
-	text-align: center;
 }
 
 .portrait-card__shade {
@@ -168,13 +171,40 @@ export default {
 	margin-top: 10rpx;
 	font-size: 46rpx;
 	font-weight: 850;
+	line-height: 1.16;
 }
 
 .portrait-card__latin {
 	margin-top: 6rpx;
+	font-family: var(--bd-font-editorial-serif, Georgia, "Times New Roman", serif);
 	font-size: 24rpx;
 	font-style: italic;
+	font-weight: 400;
+	letter-spacing: 0.3rpx;
+	line-height: 1.35;
 	opacity: 0.76;
+}
+
+.image-credit {
+	display: flex;
+	margin-top: 18rpx;
+	padding: 20rpx 24rpx;
+	gap: 8rpx;
+	flex-direction: column;
+}
+
+.image-credit__title {
+	color: #315e4d;
+	font-size: 21rpx;
+	font-weight: 800;
+}
+
+.image-credit__item {
+	color: #71827a;
+	font-size: 20rpx;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+	word-break: break-all;
 }
 
 .taxonomy {
@@ -185,6 +215,7 @@ export default {
 .taxonomy__row {
 	display: flex;
 	min-height: 82rpx;
+	gap: 24rpx;
 	align-items: center;
 	border-bottom: 1rpx solid rgba(49, 94, 77, 0.12);
 	justify-content: space-between;
@@ -195,16 +226,28 @@ export default {
 }
 
 .taxonomy__label {
+	width: 190rpx;
+	flex-shrink: 0;
 	color: #72837a;
 	font-size: 22rpx;
 }
 
 .taxonomy__value {
-	max-width: 430rpx;
+	min-width: 0;
+	flex: 1;
 	color: #17352a;
 	font-size: 24rpx;
 	font-weight: 750;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
 	text-align: right;
+}
+
+.taxonomy__value--latin {
+	font-family: var(--bd-font-editorial-serif, Georgia, "Times New Roman", serif);
+	font-style: italic;
+	font-weight: 400;
+	letter-spacing: 0.2rpx;
 }
 
 .source-note {

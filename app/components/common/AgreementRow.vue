@@ -1,5 +1,11 @@
 <template>
-	<view class="agreement" :class="{ dark }" @click="$emit('toggle')">
+	<view
+		class="agreement"
+		:class="{ dark }"
+		aria-role="checkbox"
+		:aria-checked="String(checked)"
+		@click="$emit('toggle')"
+	>
 		<view class="agreement__box" :class="{ checked }">
 			<text v-if="checked">✓</text>
 		</view>
@@ -29,11 +35,12 @@ export default {
 <style scoped>
 .agreement {
 	display: flex;
+	min-height: 56rpx;
 	align-items: center;
 	justify-content: center;
 	flex-wrap: wrap;
 	color: #68736e;
-	font-size: 20rpx;
+	font-size: 22rpx;
 	line-height: 1.5;
 	text-align: center;
 }
@@ -44,15 +51,15 @@ export default {
 
 .agreement__box {
 	display: flex;
-	width: 25rpx;
-	height: 25rpx;
+	width: 34rpx;
+	height: 34rpx;
 	margin-right: 10rpx;
 	flex: 0 0 auto;
 	align-items: center;
 	justify-content: center;
 	border: 1rpx solid currentColor;
-	border-radius: 5rpx;
-	font-size: 19rpx;
+	border-radius: 7rpx;
+	font-size: 22rpx;
 }
 
 .agreement__box.checked {

@@ -92,18 +92,18 @@
 
 ### 第 1 批 · 首页验证（MVP，先真机确认 backdrop-filter）
 1. **App.vue** — 新增上面 4 个全局类 + 改 `.page-shell` 背景。
-2. **BottomNav.vue** — 从"贴底白条"改成 **悬浮玻璃 dock**（左右 24rpx 留边、bottom 离底 16rpx + safe-area、整条 `glass-pill`），发布按钮保持实色绿做 prominent 对比。这是 liquid glass 最标志性的形态。
+2. **自绘 BottomNav** — 首页、识鸟、日记、我的共用固定 Dock：近白背景、`76rpx` 内容高度，选中态为 `128rpx × 64rpx`、圆角 `18rpx` 的横向长方形；主页面之间统一 `redirectTo`，避免返回栈累积。
 3. **HomeHeroCard.vue** — 图片不动，"查看详情"按钮改 `glass-pill`（图上玻璃效果最出彩）；eyebrow 标签也可加小玻璃胶囊。
 4. **HomeHeader.vue / AppHeader.vue** — 滚动吸顶时加玻璃底。
 
 ### 第 2 批 · 主包推广
-5. HomeActionPanel / AssetEntryCard / MigrationMapCard → `glass-card`
-6. messages 页 MessageTypeGrid、profile 页 ProfileSummaryCard / ProfileMenu → `glass-card`
+5. HomeActionPanel / MigrationMapCard → `glass-card`；日记的 ReviewEntryCard 使用轻量实色卡，避免为次级入口增加固定模糊开销
+6. 日记页的创建入口、profile 页 ProfileSummaryCard / ProfileMenu → `glass-card`
 7. `.primary-button` 保持实色（prominent 角色），`.secondary-button` 玻璃化
 
 ### 第 3 批 · 分包
 8. 认证页（dark-shell）：DarkInputField、卡片容器 → `glass-dark`，深色底 + 玻璃是效果最好的组合
-9. assets 复盘、map 迁徙、device、social 发布页逐页替换
+9. assets 复盘、map 迁徙、device、私人日记创建页逐页替换；不引入社交发布页
 
 ### 不做玻璃的地方（反模式，原库 README 同样警告）
 - 长列表的每个 item（性能 + 视觉噪音），列表只给外层容器上玻璃
@@ -114,5 +114,5 @@
 
 1. **backdrop-filter 真机表现**：开发者工具不可信，第 1 批做完必须 iOS + Android 双真机截图确认。Android 低版本 XWeb 失效时降级为 `background: rgba(255,255,255,0.82)`（不模糊但不破相）。
 2. **渲染模式**：确认 manifest 没开 Skyline（Skyline 不支持 backdrop-filter）。
-3. **性能**：滚动页面上的 fixed 玻璃（BottomNav）是重绘热点，真机看滚动帧率。
+3. **性能**：自绘 Dock 只保留一个固定模糊层；页面内容中的玻璃效果仍需真机检查滚动帧率，长列表不得逐项使用 `backdrop-filter`。
 4. **折射/色散无法还原**：与原库的差距集中在边缘扭曲效果，靠加强 inset 高光弥补，预期还原度 ~80%。

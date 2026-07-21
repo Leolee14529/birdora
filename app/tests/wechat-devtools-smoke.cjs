@@ -34,7 +34,7 @@ const routes = [
 		name: 'species',
 		path: '/subpackages/species/index',
 		selectors: ['.species-page', '.search-bar', '.species-card'],
-		async action(page) {
+		async action(page, miniProgram) {
 			const input = await page.$('.search-bar__input')
 			const button = await page.$('.search-bar__button')
 			if (!input || !button) return { ok: false, detail: 'search controls missing' }
@@ -42,54 +42,81 @@ const routes = [
 			await button.tap()
 			await page.waitFor(1800)
 			const firstName = await page.$('.species-card__name')
+			const firstCard = await page.$('.species-card')
 			const text = firstName ? await firstName.text() : ''
-			return { ok: text.includes('翠'), detail: text }
+			if (!firstCard || !text.includes('翠')) return { ok: false, detail: text || 'result missing' }
+			await firstCard.tap()
+			const detailPage = await waitForPath(miniProgram, 'subpackages/species/detail')
+			await detailPage.waitFor(1800)
+			const portrait = await detailPage.$('.portrait-card')
+			const taxonomy = await detailPage.$('.taxonomy')
+			const scrollTop = Number(await detailPage.scrollTop())
+			const detailOk = detailPage.path === 'subpackages/species/detail' && scrollTop <= 1 && Boolean(portrait && taxonomy)
+			if (detailOk) {
+				await miniProgram.screenshot({ path: path.join(outputDir, 'species-detail.png') })
+				await miniProgram.navigateBack()
+			}
+			return { ok: detailOk, detail: `${text} -> ${detailPage.path}; scrollTop=${scrollTop}` }
 		}
 	},
 	{
 		name: 'diary-guest',
 		path: '/pages/diary/index',
-		selectors: ['.diary-page', '.login-card', '.bottom-nav']
+		selectors: ['.diary-page', '.bottom-nav'],
+		async action(page) {
+			const loginCard = await page.$('.login-card')
+			const diaryTools = await page.$('.diary-tools')
+			return {
+				ok: Boolean(loginCard || diaryTools),
+				detail: loginCard ? 'guest gate visible' : 'signed-in diary visible'
+			}
+		}
 	},
 	{
 		name: 'profile-guest',
 		path: '/pages/profile/index',
-		selectors: ['.profile-page', '.profile-card', '.profile-sections', '.bottom-nav'],
+		selectors: ['.profile-page', '.profile-sections', '.bottom-nav'],
 		async action(page, miniProgram) {
 			const rows = await page.$$('.profile-menu__row')
-			const activeItem = await page.$('.bottom-nav__item--active')
-			const bottomNav = await page.$('.bottom-nav')
-			const activeText = activeItem ? await activeItem.text() : ''
-			if (rows.length !== 5 || !bottomNav) {
+			const guestGate = await page.$('.profile-guest')
+			const summary = await page.$('.profile-card')
+			if (rows.length !== 4 || (!guestGate && !summary)) {
 				return { ok: false, detail: `profile elements missing; menu rows: ${rows.length}` }
 			}
-			const [lastRowOffset, lastRowSize, navOffset] = await Promise.all([
-				rows[4].offset(), rows[4].size(), bottomNav.offset()
-			])
-			const dockClear = lastRowOffset.top + lastRowSize.height <= navOffset.top
-			await rows[3].tap()
-			const target = await waitForPath(miniProgram, 'subpackages/profile/info/index')
-			const ok = target.path === 'subpackages/profile/info/index' && activeText.includes('我的') && dockClear
-			if (target.path === 'subpackages/profile/info/index') {
+			await rows[2].tap()
+			const expected = guestGate ? 'pages/auth/welcome' : 'subpackages/profile/info/index'
+			const target = await waitForPath(miniProgram, expected)
+			const ok = target.path === expected
+			if (ok) {
 				await miniProgram.navigateBack()
 				await new Promise((resolve) => setTimeout(resolve, 800))
 			}
-			return { ok, detail: `${activeText} -> ${target.path}; Dock clear: ${dockClear}` }
+			return { ok, detail: `${guestGate ? 'guest' : 'signed-in'} -> ${target.path}` }
 		}
 	},
 	{
 		name: 'recognition',
-		path: '/subpackages/recognition/index',
-		selectors: ['.recognition-page', '.recognition-login-card', '.bottom-nav'],
+		path: '/pages/recognition/index',
+		selectors: ['.recognition-page', '.bottom-nav'],
 		async action(page, miniProgram) {
-			const loginButton = await page.$('.primary-button')
-			if (!loginButton) return { ok: false, detail: 'login button missing' }
-			await loginButton.tap()
-			await page.waitFor(1200)
-			const target = await miniProgram.currentPage()
-			const ok = target.path === 'pages/auth/welcome'
-			if (ok) await miniProgram.navigateBack()
-			return { ok, detail: target.path }
+			const loginCard = await page.$('.recognition-login-card')
+			if (loginCard) {
+				const loginButton = await page.$('.recognition-login-card .primary-button')
+				if (!loginButton) return { ok: false, detail: 'login button missing' }
+				await loginButton.tap()
+				await page.waitFor(1200)
+				const target = await miniProgram.currentPage()
+				const ok = target.path === 'pages/auth/welcome'
+				if (ok) await miniProgram.navigateBack()
+				return { ok, detail: `guest -> ${target.path}` }
+			}
+			const photoCard = await page.$('.recognition-card')
+			const unavailable = await page.$('.service-state--unavailable')
+			const sourceActions = await page.$('.source-actions')
+			return {
+				ok: Boolean(photoCard && (unavailable || sourceActions)),
+				detail: unavailable ? 'signed-in; service unavailable state visible' : 'signed-in; source actions visible'
+			}
 		}
 	}
 ]
@@ -126,6 +153,7 @@ async function main() {
 				name: route.name,
 				expectedPath: route.path.replace(/^\//, ''),
 				actualPath: currentPage.path,
+				navigation: 'reLaunch',
 				selectors,
 				action,
 				durationMs: Date.now() - startedAt

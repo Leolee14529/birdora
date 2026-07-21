@@ -1,91 +1,123 @@
 <template>
 	<view class="page-shell review-detail">
 		<AppHeader title="复盘详情" />
-		<image class="detail-hero" :src="record.image" mode="aspectFill" />
-		<view class="detail-card">
-			<view class="detail-card__top">
-				<text class="detail-card__title">{{ record.title }}</text>
-				<text class="detail-card__status" :class="{ done: status === '已确认' }">{{ status }}</text>
+		<AsyncStatePanel v-if="loading" class="detail-state" state="loading" title="正在读取复盘详情…" />
+		<AsyncStatePanel v-else-if="errorText" class="detail-state" state="error" title="复盘详情加载失败" :description="errorText" action-label="返回" @action="goBack" />
+		<template v-else-if="record">
+			<PrivateMediaImage
+				class="detail-hero"
+				:src="record.image"
+				:fallback="reviewFallback"
+				:aria-label="`${record.title || '观鸟记录'}的私人复盘照片`"
+			/>
+			<view class="detail-card">
+				<view class="detail-card__top">
+					<text class="detail-card__title">{{ record.title }}</text>
+					<text class="detail-card__status" :class="{ done: status === '已确认' }">{{ status }}</text>
+				</view>
+				<text class="detail-card__meta">{{ record.time }} · {{ record.location || '未记录地点' }}</text>
+				<view v-if="record.tags.length" class="detail-card__tags">
+					<text v-for="tag in record.tags" :key="tag">#{{ tag }}</text>
+				</view>
 			</view>
-			<text class="detail-card__meta">{{ record.time }} · {{ record.location }}</text>
-			<view class="detail-card__tags">
-				<text v-for="tag in record.tags" :key="tag">#{{ tag }}</text>
-			</view>
-		</view>
 
-		<view class="detail-section">
-			<text class="detail-section__title">待确认内容</text>
-			<view class="check-row">
-				<text>识别鸟种</text>
-				<text class="check-row__value">{{ record.species || '普通翠鸟' }}</text>
+			<view class="detail-section">
+				<text class="detail-section__title">待确认内容</text>
+				<view class="check-row">
+					<text>识别鸟种</text>
+					<text class="check-row__value">{{ record.species || '待确认' }}</text>
+				</view>
+				<view class="check-row">
+					<text>素材完整度</text>
+					<text class="check-row__value">{{ record.assets }}</text>
+				</view>
 			</view>
-			<view class="check-row">
-				<text>素材完整度</text>
-				<text class="check-row__value">{{ record.assets || '照片 4 张，音频 1 段' }}</text>
+
+			<view class="detail-section">
+				<text class="detail-section__title">复盘备注</text>
+				<textarea v-model="note" class="detail-note" placeholder="补充地点、行为、设备识别偏差..." maxlength="240" />
 			</view>
-		</view>
 
-		<view class="detail-section">
-			<text class="detail-section__title">复盘备注</text>
-			<textarea v-model="note" class="detail-note" placeholder="补充地点、行为、设备识别偏差..." maxlength="240" />
-		</view>
-
-		<view class="detail-actions">
-			<button class="detail-actions__secondary" :disabled="status === '已归档'" @click="archive">归档</button>
-			<button class="detail-actions__primary" :disabled="status === '已确认'" @click="confirmRecord">{{ status === '已确认' ? '已确认' : '确认复盘' }}</button>
-		</view>
+			<view class="detail-actions">
+				<button class="detail-actions__secondary" :disabled="saving || status === '已归档'" @click="archive">归档</button>
+				<button class="detail-actions__primary" :disabled="saving || status === '已确认'" @click="confirmRecord">{{ saving ? '保存中…' : (status === '已确认' ? '已确认' : '确认复盘') }}</button>
+			</view>
+		</template>
 	</view>
 </template>
 
 <script>
 import AppHeader from '@/components/common/AppHeader.vue'
-import { getReviewRecord, saveReviewRecord } from '@/common/reviewAssets.js'
+import AsyncStatePanel from '@/components/common/AsyncStatePanel.vue'
+import PrivateMediaImage from '@/components/common/PrivateMediaImage.vue'
+import { getReviewRecord, reviewImages, saveReviewRecord } from '@/common/reviewAssets.js'
+import { backOrRedirect, ROUTES } from '@/common/routes.js'
 
 export default {
-	components: { AppHeader },
+	components: { AppHeader, AsyncStatePanel, PrivateMediaImage },
 	data() {
 		return {
+			errorText: '',
+			loading: true,
 			note: '',
-			record: { tags: [] },
+			record: null,
+			reviewFallback: reviewImages.fallback,
+			saving: false,
 			status: ''
 		}
 	},
-	async onLoad(query) {
-		const id = Number(query.id || 1)
-		try {
-			this.record = await getReviewRecord(id)
-			this.status = this.record.status
-			this.note = this.record.note || ''
-		} catch (error) {
-			uni.showToast({ title: error.message || '加载失败', icon: 'none' })
+	onLoad(query) {
+		const id = Number(query.id)
+		if (!Number.isInteger(id) || id <= 0) {
+			this.loading = false
+			this.errorText = '复盘记录编号无效'
+			return
 		}
+		this.load(id)
 	},
 	methods: {
-		async archive() {
+		async load(id) {
+			this.loading = true
+			this.errorText = ''
+			this.record = null
 			try {
-				const updated = await saveReviewRecord(this.record.id, { note: this.note.trim(), status: '已归档' })
+				this.record = await getReviewRecord(id)
+				this.status = this.record.status
+				this.note = this.record.note || ''
+			} catch (error) {
+				this.errorText = error.message || '复盘详情加载失败'
+			} finally {
+				this.loading = false
+			}
+		},
+		goBack() {
+			backOrRedirect(ROUTES.DIARY)
+		},
+		async persist(patch, successTitle) {
+			if (!this.record || !this.record.id || this.saving) return
+			this.saving = true
+			try {
+				const updated = await saveReviewRecord(this.record.id, patch)
 				this.record = updated
-				this.status = '已归档'
-				uni.showToast({ title: '已归档', icon: 'success' })
+				this.status = updated.status
+				uni.showToast({ title: successTitle, icon: 'success' })
 				setTimeout(() => uni.navigateBack(), 500)
 			} catch (error) {
 				uni.showToast({ title: error.message || '操作失败', icon: 'none' })
+			} finally {
+				this.saving = false
 			}
 		},
+		async archive() {
+			await this.persist({ note: this.note.trim(), status: '已归档' }, '已归档')
+		},
 		async confirmRecord() {
+			if (!this.record || this.saving) return
 			if (!this.note.trim()) {
 				uni.showToast({ title: '请先补充复盘备注', icon: 'none' })
 				return
 			}
-			try {
-				const updated = await saveReviewRecord(this.record.id, { note: this.note.trim(), status: '已确认' })
-				this.record = updated
-				this.status = '已确认'
-				uni.showToast({ title: '复盘已确认', icon: 'success' })
-				setTimeout(() => uni.navigateBack(), 500)
-			} catch (error) {
-				uni.showToast({ title: error.message || '操作失败', icon: 'none' })
-			}
+			await this.persist({ note: this.note.trim(), status: '已确认' }, '复盘已确认')
 		}
 	}
 }
@@ -94,6 +126,10 @@ export default {
 <style scoped>
 .review-detail {
 	background: #f4f7f5;
+}
+
+.detail-state {
+	margin-top: 28rpx;
 }
 
 .detail-hero {

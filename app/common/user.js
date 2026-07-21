@@ -1,17 +1,55 @@
 // 当前登录用户数据层：登录时写入缓存，进页面再向后端刷新
 // 以后改接口只动这个文件，页面不用改
-import { get, post, put, getToken, toApiUrl } from '@/common/request.js'
+import { get, put, getToken, toApiUrl } from '@/common/request.js'
+import { uploadProfileAvatar } from '@/common/profileAvatarUpload.js'
 
 const USER_KEY = 'birdora_user'
 const PENDING_KEY = 'birdora_profile_pending_patch'
 const PENDING_AVATAR_KEY = 'birdora_profile_pending_avatar'
+const EDITABLE_PROFILE_KEYS = new Set([
+  'publicId',
+  'nickname',
+  'gender',
+  'birthday',
+  'region',
+  'signature',
+  'avatarMediaId'
+])
+
+function unauthorizedError() {
+  const error = new Error('登录后才能访问个人资料')
+  error.statusCode = 401
+  return error
+}
+
+function requireSessionToken() {
+  const token = getToken()
+  if (!token) throw unauthorizedError()
+  return token
+}
+
+function assertCurrentSession(token) {
+  if (!token || getToken() !== token) throw unauthorizedError()
+}
+
+function unauthorizedResult(error = unauthorizedError()) {
+  return { user: {}, synced: false, unauthorized: true, error }
+}
 
 function normalizeUser(user) {
   if (!user || typeof user !== 'object' || Array.isArray(user)) return {}
-  return {
-    ...user,
-    avatarUrl: user.avatarUrl ? toApiUrl(user.avatarUrl) : user.avatarUrl
+  const normalized = { ...user }
+  if (user.avatarUrl) normalized.avatarUrl = toApiUrl(user.avatarUrl)
+  return normalized
+}
+
+function sanitizeProfilePatch(patch) {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return {}
+  const sanitized = {}
+  for (const [key, value] of Object.entries(patch)) {
+    if (EDITABLE_PROFILE_KEYS.has(key)) sanitized[key] = value
   }
+  return sanitized
 }
 
 function readStorage(key, fallback) {
@@ -33,10 +71,15 @@ function writeStorage(key, value) {
 
 // 读本地缓存的用户（登录时 setStorageSync 写入），无则返回空对象
 export function getCachedUser() {
+  if (!getToken()) return {}
   return normalizeUser(readStorage(USER_KEY, {}))
 }
 
 export function setCachedUser(user) {
+  if (!getToken()) {
+    writeStorage(USER_KEY, null)
+    return {}
+  }
   const normalized = normalizeUser(user)
   writeStorage(USER_KEY, normalized)
   return normalized
@@ -53,16 +96,21 @@ export function clearUserData() {
 }
 
 export function getPendingProfilePatch() {
-  return normalizeUser(readStorage(PENDING_KEY, {}))
+  if (!getToken()) return {}
+  const stored = readStorage(PENDING_KEY, {})
+  const sanitized = sanitizeProfilePatch(stored)
+  if (!sameValue(stored, sanitized)) writeStorage(PENDING_KEY, sanitized)
+  return sanitized
 }
 
 function withPendingAvatar(user) {
+  if (!getToken()) return {}
   const pending = readStorage(PENDING_AVATAR_KEY, null)
   return pending?.path ? { ...user, avatarUrl: pending.path } : user
 }
 
 function queueProfilePatch(patch) {
-  const next = { ...getPendingProfilePatch(), ...patch }
+  const next = { ...getPendingProfilePatch(), ...sanitizeProfilePatch(patch) }
   writeStorage(PENDING_KEY, next)
   return next
 }
@@ -81,7 +129,7 @@ function sameValue(a, b) {
 
 function serverReflects(serverUser, key, value) {
   if (!Object.prototype.hasOwnProperty.call(serverUser, key)) return false
-  if (['birthday', 'joinedAt'].includes(key) && value) {
+  if (key === 'birthday' && value) {
     return String(serverUser[key] || '').slice(0, 10) === String(value).slice(0, 10)
   }
   return sameValue(serverUser[key], value)
@@ -89,14 +137,18 @@ function serverReflects(serverUser, key, value) {
 
 // 拉最新资料：GET /users/me，成功后回写缓存
 export async function fetchProfile() {
+  const sessionToken = requireSessionToken()
   const user = await get('/users/me')
+  assertCurrentSession(sessionToken)
   return setCachedUser(withPendingAvatar({ ...normalizeUser(user), ...getPendingProfilePatch() }))
 }
 
 export async function syncPendingProfile() {
+  const sessionToken = requireSessionToken()
   const sent = getPendingProfilePatch()
   if (!Object.keys(sent).length) return getCachedUser()
   const serverUser = normalizeUser(await put('/users/me', sent))
+  assertCurrentSession(sessionToken)
   const latest = getPendingProfilePatch()
   const remaining = {}
   for (const [key, value] of Object.entries(latest)) {
@@ -111,67 +163,34 @@ export async function syncPendingProfile() {
 }
 
 export async function saveProfilePatch(patch) {
-  const localUser = setCachedUser({ ...getCachedUser(), ...patch })
-  queueProfilePatch(patch)
+  let sessionToken
+  try {
+    sessionToken = requireSessionToken()
+  } catch (error) {
+    return unauthorizedResult(error)
+  }
+  const sanitized = sanitizeProfilePatch(patch)
+  if (Object.keys(sanitized).length !== Object.keys(patch || {}).length) {
+    const error = new Error('包含不可编辑的资料字段')
+    error.statusCode = 400
+    return { user: getCachedUser(), synced: false, permanent: true, error }
+  }
+  const localUser = setCachedUser({ ...getCachedUser(), ...sanitized })
+  queueProfilePatch(sanitized)
   try {
     const user = await syncPendingProfile()
+    assertCurrentSession(sessionToken)
     const remaining = getPendingProfilePatch()
-    const synced = Object.keys(patch).every((key) => !Object.prototype.hasOwnProperty.call(remaining, key))
+    const synced = Object.keys(sanitized).every((key) => !Object.prototype.hasOwnProperty.call(remaining, key))
     return { user, synced }
   } catch (error) {
+    if (error.statusCode === 401 || !getToken() || getToken() !== sessionToken) return unauthorizedResult(error)
     if (error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 401) {
-      dropQueuedPatch(patch)
+      dropQueuedPatch(sanitized)
       return { user: localUser, synced: false, permanent: true, error }
     }
     return { user: localUser, synced: false, error }
   }
-}
-
-function fileName(path) {
-  return String(path || '').split(/[\\/]/).pop() || 'avatar.jpg'
-}
-
-function mimeType(path) {
-  const ext = fileName(path).split('.').pop().toLowerCase()
-  if (ext === 'png') return 'image/png'
-  if (ext === 'webp') return 'image/webp'
-  return 'image/jpeg'
-}
-
-function readFile(path) {
-  return new Promise((resolve, reject) => {
-    const fs = uni.getFileSystemManager && uni.getFileSystemManager()
-    if (!fs) return reject(new Error('当前环境不支持读取头像文件'))
-    fs.readFile({ filePath: path, success: (res) => resolve(res.data), fail: reject })
-  })
-}
-
-function putFile(url, data, contentType) {
-  return new Promise((resolve, reject) => {
-    uni.request({
-      url,
-      method: 'PUT',
-      data,
-      header: { 'Content-Type': contentType },
-      success: (res) => res.statusCode >= 200 && res.statusCode < 300
-        ? resolve()
-        : reject(new Error(`头像上传失败（${res.statusCode}）`)),
-      fail: reject
-    })
-  })
-}
-
-async function uploadAvatar(path) {
-  const type = mimeType(path)
-  const data = await readFile(path)
-  const signed = await post('/media/presign', { filename: fileName(path), type: 'image' })
-  await putFile(signed.uploadUrl, data, type)
-  return post('/media', {
-    objectKey: signed.objectKey,
-    type: 'image',
-    mimeType: type,
-    size: data.byteLength
-  })
 }
 
 function removeSavedFile(path) {
@@ -180,12 +199,25 @@ function removeSavedFile(path) {
 }
 
 export function persistAvatarFile(tempFilePath) {
+  let sessionToken
+  try {
+    sessionToken = requireSessionToken()
+  } catch (error) {
+    return Promise.reject(error)
+  }
   return new Promise((resolve, reject) => {
     if (!uni.saveFile) return reject(new Error('当前环境不支持保存头像'))
     const previous = readStorage(PENDING_AVATAR_KEY, null)
     uni.saveFile({
       tempFilePath,
       success: (res) => {
+        try {
+          assertCurrentSession(sessionToken)
+        } catch (error) {
+          removeSavedFile(res.savedFilePath)
+          reject(error)
+          return
+        }
         if (previous?.path && previous.path !== res.savedFilePath) removeSavedFile(previous.path)
         const pending = { path: res.savedFilePath, mediaId: null }
         writeStorage(PENDING_AVATAR_KEY, pending)
@@ -198,15 +230,18 @@ export function persistAvatarFile(tempFilePath) {
 }
 
 export async function syncPendingAvatar() {
+  const sessionToken = requireSessionToken()
   const pending = readStorage(PENDING_AVATAR_KEY, null)
   if (!pending?.path) return getCachedUser()
-  if (!getToken()) throw new Error('登录后才能同步头像')
   if (!pending.mediaId) {
-    const media = await uploadAvatar(pending.path)
+    const media = await uploadProfileAvatar(pending.path, () => assertCurrentSession(sessionToken))
+    assertCurrentSession(sessionToken)
     pending.mediaId = media.id
     writeStorage(PENDING_AVATAR_KEY, pending)
   }
   const result = await saveProfilePatch({ avatarMediaId: pending.mediaId })
+  if (result.unauthorized) throw result.error
+  assertCurrentSession(sessionToken)
   if (!result.synced) throw (result.error || new Error('头像资料等待同步'))
   removeSavedFile(pending.path)
   writeStorage(PENDING_AVATAR_KEY, null)
@@ -217,12 +252,16 @@ export async function syncAllProfileChanges() {
   try {
     await syncPendingAvatar()
   } catch (e) {
+    if (e.statusCode === 401) throw e
     // 头像失败不阻塞普通资料字段的补交
   }
   return syncPendingProfile()
 }
 
 // 拉统计：GET /users/me/stats → { observations, species, favorites, achievements }
-export function fetchStats() {
-  return get('/users/me/stats')
+export async function fetchStats() {
+  const sessionToken = requireSessionToken()
+  const stats = await get('/users/me/stats')
+  assertCurrentSession(sessionToken)
+  return stats
 }

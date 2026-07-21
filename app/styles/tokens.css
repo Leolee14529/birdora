@@ -1,0 +1,28 @@
+page {
+	--bd-brand-900: #17352a;
+	--bd-brand-800: #174d3a;
+	--bd-brand-700: #315e4d;
+	--bd-brand-600: #3e745e;
+	--bd-brand-400: #6f8f7d;
+	--bd-accent: #c5a256;
+	--bd-text-strong: #13251d;
+	--bd-text: #52655b;
+	--bd-text-muted: #71827a;
+	--bd-surface: #ffffff;
+	--bd-surface-soft: #eef5f0;
+	--bd-error: #b23f37;
+	--bd-font-ui: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+	--bd-font-editorial-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Times New Roman", "Noto Serif", serif;
+	--bd-space-1: 8rpx;
+	--bd-space-2: 16rpx;
+	--bd-space-3: 24rpx;
+	--bd-space-4: 32rpx;
+	--bd-space-5: 48rpx;
+	--bd-radius-sm: 18rpx;
+	--bd-radius-md: 24rpx;
+	--bd-radius-lg: 28rpx;
+	--bd-radius-pill: 999rpx;
+	--bd-shadow-card: 0 18rpx 48rpx rgba(15, 42, 31, 0.18);
+	--bd-shadow-control: 0 8rpx 18rpx rgba(20, 69, 52, 0.22);
+	--bd-motion-fast: 160ms ease-out;
+}

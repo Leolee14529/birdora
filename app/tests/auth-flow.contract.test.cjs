@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 
 const appRoot = join(__dirname, '..')
 
-test('all WeChat release channels use an HTTPS API endpoint', () => {
+test('all WeChat environments use the production HTTPS API endpoint', () => {
 	const environments = require('../common/apiEnvironments.json')
 	assert.deepEqual(Object.keys(environments).sort(), ['develop', 'release', 'trial'])
 	for (const [environment, endpoint] of Object.entries(environments)) {

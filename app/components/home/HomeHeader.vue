@@ -10,6 +10,8 @@
 </template>
 
 <script>
+import { getHeaderInsets } from '@/common/layout.js'
+
 export default {
 	name: 'HomeHeader',
 	data() {
@@ -19,18 +21,8 @@ export default {
 		}
 	},
 	created() {
-		const systemInfo = uni.getSystemInfoSync()
-		let top = (systemInfo.statusBarHeight || 20) + 4
-		let rightInset = 0
-		try {
-			const menuRect = uni.getMenuButtonBoundingClientRect()
-			if (menuRect && menuRect.bottom) {
-				top = menuRect.top
-				// 页面左右已有 28rpx(约14px) 内边距，再让出胶囊宽度 + 12px 间隙
-				rightInset = Math.max(0, systemInfo.windowWidth - menuRect.left - 14 + 12)
-			}
-		} catch (e) {}
-		this.topOffset = top
+		const { topOffset, rightInset } = getHeaderInsets()
+		this.topOffset = topOffset
 		this.rightInset = rightInset
 	}
 }
@@ -55,7 +47,7 @@ export default {
 }
 
 .home-header__name {
-	color: #13251d;
+	color: var(--bd-text-strong, #13251d);
 	font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
 	font-size: 30rpx;
 	font-weight: 800;
@@ -65,7 +57,7 @@ export default {
 .home-header__tagline {
 	margin-top: 2rpx;
 	color: #6f7f77;
-	font-size: 19rpx;
+	font-size: 22rpx;
 }
 
 .home-header__privacy {
@@ -73,8 +65,8 @@ export default {
 	height: 48rpx;
 	padding: 0 18rpx;
 	align-items: center;
-	color: #315e4d;
-	font-size: 20rpx;
+	color: var(--bd-brand-700, #315e4d);
+	font-size: 22rpx;
 	font-weight: 700;
 	white-space: nowrap;
 }

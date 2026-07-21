@@ -3,7 +3,7 @@
 		<view v-for="item in stats" :key="item.label" class="stats-card">
 			<text class="stats-card__value">{{ item.value }}</text>
 			<text class="stats-card__label">{{ item.label }}</text>
-			<text class="stats-card__trend">{{ item.trend }}</text>
+			<text v-if="item.trend" class="stats-card__trend">{{ item.trend }}</text>
 		</view>
 	</view>
 </template>

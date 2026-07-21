@@ -1,9 +1,16 @@
 <template>
 	<view class="birth-calendar">
 		<view class="birth-calendar__head">
-			<text class="birth-calendar__nav" @tap="changeMonth(-1)">‹</text>
-			<text class="birth-calendar__title">{{ displayYear }} 年 {{ displayMonth }} 月⌄</text>
-			<text class="birth-calendar__nav" @tap="changeMonth(1)">›</text>
+			<view class="birth-calendar__nav" aria-role="button" aria-label="上个月" @tap="changeMonth(-1)">
+				<image src="/static/birdora/icons/caret-left-white.svg" mode="aspectFit" />
+			</view>
+			<view class="birth-calendar__title">
+				<text>{{ displayYear }} 年 {{ displayMonth }} 月</text>
+				<image src="/static/birdora/icons/caret-down-light.svg" mode="aspectFit" aria-hidden="true" />
+			</view>
+			<view class="birth-calendar__nav birth-calendar__nav--next" aria-role="button" aria-label="下个月" @tap="changeMonth(1)">
+				<image src="/static/birdora/icons/caret-left-white.svg" mode="aspectFit" />
+			</view>
 		</view>
 
 		<view class="birth-calendar__week">
@@ -133,16 +140,34 @@ export default {
 
 .birth-calendar__nav {
 	display: flex;
-	width: 54rpx;
-	height: 54rpx;
+	width: 88rpx;
+	height: 88rpx;
 	align-items: center;
 	justify-content: center;
-	border-radius: 27rpx;
+	border-radius: 44rpx;
+}
+
+.birth-calendar__nav image {
+	width: 26rpx;
+	height: 26rpx;
+}
+
+.birth-calendar__nav--next image {
+	transform: rotate(180deg);
 }
 
 .birth-calendar__title {
+	display: flex;
 	flex: 1;
+	align-items: center;
+	justify-content: center;
 	text-align: center;
+}
+
+.birth-calendar__title image {
+	width: 22rpx;
+	height: 22rpx;
+	margin-left: 8rpx;
 }
 
 .birth-calendar__week,

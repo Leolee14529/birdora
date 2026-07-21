@@ -27,7 +27,7 @@ export default {
 	display: block;
 	max-width: 560rpx;
 	margin: 15rpx 0 55rpx;
-	color: rgba(255, 255, 255, 0.5);
+	color: rgba(255, 255, 255, 0.68);
 	font-size: 24rpx;
 	line-height: 1.7;
 }

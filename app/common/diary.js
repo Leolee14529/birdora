@@ -1,6 +1,6 @@
-import { del, get, put, toApiUrl } from './request.js'
+import { del, get, post, put, toApiUrl } from './request.js'
 
-const FALLBACK_IMAGE = '/static/birdora/bird-post.jpg'
+const FALLBACK_IMAGE = '/static/birdora/diary-placeholder.svg'
 
 function pad(value) {
 	return String(value).padStart(2, '0')
@@ -47,16 +47,16 @@ export function toDiaryEntry(observation) {
 	}
 }
 
-export async function fetchDiaryGroups(tab = '全部') {
-	const data = await get('/observations', { size: 100 })
-	let list = data.items || []
-	if (tab === '已确认') list = list.filter((item) => item.status === 'confirmed' && item.speciesId)
-	if (tab === '待确认') list = list.filter((item) => item.status !== 'confirmed' || !item.speciesId)
+function filterDiaryItems(list, tab) {
+	if (tab === '已确认') return list.filter((item) => item.status === 'confirmed' && item.speciesId)
+	if (tab === '待确认') return list.filter((item) => item.status !== 'confirmed' || !item.speciesId)
+	return list
+}
 
+export function groupDiaryEntries(entries = []) {
 	const titles = []
 	const groups = {}
-	for (const observation of list) {
-		const entry = toDiaryEntry(observation)
+	for (const entry of entries) {
 		if (!groups[entry.day]) {
 			groups[entry.day] = []
 			titles.push(entry.day)
@@ -64,6 +64,50 @@ export async function fetchDiaryGroups(tab = '全部') {
 		groups[entry.day].push(entry)
 	}
 	return titles.map((title) => ({ title, records: groups[title] }))
+}
+
+export async function fetchDiaryPage(tab = '全部', page = 1, size = 50) {
+	const params = { page, size }
+	if (tab === '已确认') params.status = 'confirmed'
+	const data = await get('/observations', params)
+	const source = data.items || []
+	return {
+		entries: filterDiaryItems(source, tab).map(toDiaryEntry),
+		loadedCount: source.length,
+		page: Number(data.page || page),
+		size: Number(data.size || size),
+		total: Number(data.total || 0)
+	}
+}
+
+export async function fetchDiaryGroups(tab = '全部') {
+	const data = await fetchDiaryPage(tab, 1, 100)
+	return groupDiaryEntries(data.entries)
+}
+
+export function createDiaryEntry(input) {
+	const speciesId = Number(input.speciesId)
+	const selectedSpeciesId = Number.isInteger(speciesId) && speciesId > 0 ? speciesId : null
+	const mediaIds = [...new Set((input.mediaIds || []).map(Number))]
+		.filter((id) => Number.isInteger(id) && id > 0)
+		.slice(0, 9)
+	return post('/observations', {
+		title: input.speciesName.trim(),
+		speciesId: selectedSpeciesId,
+		observedAt: input.observedAt,
+		locationName: input.locationName.trim() || null,
+		note: input.note.trim() || null,
+		status: selectedSpeciesId ? 'confirmed' : 'pending',
+		source: 'manual',
+		mediaIds
+	})
+}
+
+export async function searchDiarySpecies(keyword) {
+	const value = String(keyword || '').trim()
+	if (!value) return []
+	const data = await get('/species', { keyword: value, size: 6 })
+	return data.items || []
 }
 
 export async function fetchDiaryDetail(id) {

@@ -1,0 +1,160 @@
+.species-page {
+	padding-top: calc(var(--status-bar-height) + 22rpx);
+}
+
+.species-intro {
+	display: flex;
+	margin-top: 36rpx;
+	flex-direction: column;
+}
+
+.species-intro__kicker {
+	color: #6f8f7d;
+	font-size: 19rpx;
+	font-weight: 850;
+	letter-spacing: 4rpx;
+}
+
+.species-intro__title {
+	margin-top: 14rpx;
+	color: #17352a;
+	font-size: 48rpx;
+	font-weight: 850;
+	line-height: 1.2;
+}
+
+.species-intro__desc {
+	width: 570rpx;
+	margin-top: 18rpx;
+	color: #6f7f77;
+	font-size: 23rpx;
+	line-height: 1.55;
+}
+
+.search-bar {
+	display: flex;
+	height: 88rpx;
+	margin-top: 34rpx;
+	padding: 8rpx 10rpx 8rpx 28rpx;
+	align-items: center;
+}
+
+.search-bar__input {
+	min-width: 0;
+	height: 70rpx;
+	flex: 1;
+	color: #17352a;
+	font-size: 25rpx;
+}
+
+.search-bar__clear {
+	padding: 18rpx;
+	color: #78877f;
+	font-size: 21rpx;
+}
+
+.search-bar__button {
+	display: flex;
+	width: 112rpx;
+	height: 68rpx;
+	align-items: center;
+	justify-content: center;
+	border-radius: 999rpx;
+	background: #315e4d;
+	color: #ffffff;
+	font-size: 22rpx;
+	font-weight: 800;
+}
+
+.result-heading {
+	display: flex;
+	margin: 42rpx 0 18rpx;
+	align-items: center;
+	justify-content: space-between;
+	color: #17352a;
+	font-size: 29rpx;
+	font-weight: 800;
+}
+
+.result-heading__count {
+	color: #71827a;
+	font-size: 21rpx;
+	font-weight: 650;
+}
+
+.species-grid {
+	display: grid;
+	gap: 18rpx;
+}
+
+.species-card {
+	display: flex;
+	min-height: 154rpx;
+	padding: 17rpx;
+	align-items: center;
+}
+
+.species-card__image-shell {
+	width: 120rpx;
+	height: 120rpx;
+	flex-shrink: 0;
+	border-radius: 24rpx;
+}
+
+.species-card__copy {
+	display: flex;
+	min-width: 0;
+	margin-left: 22rpx;
+	flex: 1;
+	flex-direction: column;
+}
+
+.species-card__name {
+	display: -webkit-box;
+	overflow: hidden;
+	color: #17352a;
+	font-size: 29rpx;
+	font-weight: 850;
+	line-height: 1.25;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.species-card__latin {
+	margin-top: 5rpx;
+	overflow: hidden;
+	color: #6f7f77;
+	font-family: var(--bd-font-editorial-serif, Georgia, "Times New Roman", serif);
+	font-size: 21rpx;
+	font-style: italic;
+	font-weight: 400;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.species-card__family {
+	margin-top: 8rpx;
+	color: #8a9891;
+	font-size: 19rpx;
+}
+
+.species-card__open {
+	flex-shrink: 0;
+	margin-left: 16rpx;
+	color: #315e4d;
+	font-size: 21rpx;
+	font-weight: 800;
+	white-space: nowrap;
+}
+
+.load-more {
+	display: flex;
+	width: 100%;
+	height: 78rpx;
+	margin-top: 22rpx;
+	align-items: center;
+	justify-content: center;
+	color: #315e4d;
+	font-size: 23rpx;
+	font-weight: 750;
+}

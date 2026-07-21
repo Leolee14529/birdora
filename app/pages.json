@@ -13,6 +13,12 @@
 			}
 		},
 		{
+			"path": "pages/recognition/index",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
 			"path": "pages/diary/index",
 			"style": {
 				"navigationStyle": "custom"
@@ -72,6 +78,12 @@
 			"root": "subpackages/diary",
 			"name": "diary",
 			"pages": [
+				{
+					"path": "create",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				},
 				{
 					"path": "detail",
 					"style": {

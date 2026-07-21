@@ -9,7 +9,7 @@
 		</view>
 		<view class="migration-map-card__footer glass-pill">
 			<text>查看迁徙路线</text>
-			<text>›</text>
+			<image src="/static/birdora/profile/caret-right.svg" mode="aspectFit" aria-hidden="true" />
 		</view>
 	</view>
 </template>
@@ -101,7 +101,12 @@ export default {
 	padding: 9rpx 15rpx;
 	border-radius: 999rpx;
 	color: #1d4636;
-	font-size: 20rpx;
+	font-size: 23rpx;
 	font-weight: 650;
+}
+
+.migration-map-card__footer image {
+	width: 24rpx;
+	height: 24rpx;
 }
 </style>

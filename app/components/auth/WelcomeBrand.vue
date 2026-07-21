@@ -76,8 +76,8 @@ export default {
 }
 
 .welcome-brand__slogan-en {
-	color: rgba(255, 255, 255, 0.56);
-	font-size: 23rpx;
+	color: rgba(255, 255, 255, 0.68);
+	font-size: 24rpx;
 	line-height: 1.7;
 }
 </style>

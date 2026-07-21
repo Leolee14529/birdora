@@ -19,9 +19,14 @@
 		</view>
 
 		<template v-else>
+			<ManualDiaryEntryCard @create="openManualCreate" @recognize="openRecognition" />
+
+			<view class="diary-review-entry">
+				<ReviewEntryCard @select="openReview" />
+			</view>
+
 			<view class="diary-tools">
 				<DiaryTabs :active-tab="activeTab" @change="changeTab" />
-				<button class="identify-button" hover-class="glass-pressed" @click="openRecognition">识别一只鸟</button>
 			</view>
 
 			<view v-if="loading" class="state-card glass-card">正在读取日记…</view>
@@ -34,8 +39,10 @@
 				<text class="state-card__desc">先识别一只鸟，确认结果后会自动写入这里。</text>
 			</view>
 			<DiaryGroup v-for="group in groups" :key="group.title" :group="group" @select="openDetail" />
+			<button v-if="hasMore" class="diary-load-more glass-pill" :loading="loadingMore" :disabled="loadingMore" @click="loadMore">
+				{{ loadingMore ? '正在加载…' : '加载更多日记' }}
+			</button>
 		</template>
-
 		<BottomNav active="diary" />
 	</view>
 </template>
@@ -45,48 +52,97 @@ import AppHeader from '@/components/common/AppHeader.vue'
 import BottomNav from '@/components/common/BottomNav.vue'
 import DiaryGroup from '@/components/diary/DiaryGroup.vue'
 import DiaryTabs from '@/components/diary/DiaryTabs.vue'
-import { fetchDiaryGroups } from '@/common/diary.js'
+import ManualDiaryEntryCard from '@/components/diary/ManualDiaryEntryCard.vue'
+import ReviewEntryCard from '@/components/diary/ReviewEntryCard.vue'
+import { fetchDiaryPage, groupDiaryEntries } from '@/common/diary.js'
 import { getToken } from '@/common/request.js'
+import { ROUTES, switchPrimary } from '@/common/routes.js'
 
 export default {
-	components: { AppHeader, BottomNav, DiaryGroup, DiaryTabs },
+	components: { AppHeader, BottomNav, DiaryGroup, DiaryTabs, ManualDiaryEntryCard, ReviewEntryCard },
 	data() {
 		return {
 			activeTab: '全部',
-			groups: [],
+			entries: [],
 			loading: false,
+			loadingMore: false,
+			loadedCount: 0,
 			errorText: '',
-			loggedIn: false
+			loggedIn: false,
+			page: 0,
+			pageSize: 50,
+			total: 0
+		}
+	},
+	computed: {
+		groups() {
+			return groupDiaryEntries(this.entries)
+		},
+		hasMore() {
+			return this.loadedCount < this.total
 		}
 	},
 	onShow() {
 		this.loggedIn = Boolean(getToken())
-		if (this.loggedIn) this.load()
+		if (this.loggedIn) this.load(true)
+		else this.resetEntries()
+	},
+	onReachBottom() {
+		this.loadMore()
 	},
 	methods: {
-		async load() {
-			this.loading = true
-			this.errorText = ''
+		resetEntries() {
+			this.entries = []
+			this.loadedCount = 0
+			this.page = 0
+			this.total = 0
+		},
+		async load(reset = true) {
+			if (!this.loggedIn || this.loadingMore || (!reset && !this.hasMore)) return
+			const targetPage = reset ? 1 : this.page + 1
+			if (reset) {
+				this.loading = true
+				this.errorText = ''
+				this.resetEntries()
+			} else {
+				this.loadingMore = true
+			}
 			try {
-				this.groups = await fetchDiaryGroups(this.activeTab)
+				const data = await fetchDiaryPage(this.activeTab, targetPage, this.pageSize)
+				const known = new Set(this.entries.map((entry) => entry.id))
+				this.entries = this.entries.concat(data.entries.filter((entry) => !known.has(entry.id)))
+				this.loadedCount += data.loadedCount
+				this.page = data.page
+				this.total = data.total
 			} catch (error) {
 				if (error.statusCode === 401) {
 					this.loggedIn = false
-					this.groups = []
+					this.resetEntries()
 				} else {
-					this.errorText = error.message || '日记加载失败'
+					if (reset) this.errorText = error.message || '日记加载失败'
+					else uni.showToast({ title: error.message || '加载更多失败', icon: 'none' })
 				}
 			} finally {
-				this.loading = false
+				if (reset) this.loading = false
+				else this.loadingMore = false
 			}
+		},
+		loadMore() {
+			this.load(false)
 		},
 		changeTab(tab) {
 			if (tab === this.activeTab) return
 			this.activeTab = tab
-			this.load()
+			this.load(true)
 		},
 		openRecognition() {
-			uni.navigateTo({ url: '/subpackages/recognition/index' })
+			switchPrimary(ROUTES.RECOGNITION)
+		},
+		openManualCreate() {
+			uni.navigateTo({ url: ROUTES.DIARY_CREATE })
+		},
+		openReview() {
+			uni.navigateTo({ url: '/subpackages/assets/review/index' })
 		},
 		openDetail(record) {
 			uni.navigateTo({ url: '/subpackages/diary/detail?id=' + record.id })
@@ -155,23 +211,11 @@ export default {
 }
 
 .diary-tools {
-	display: grid;
 	margin-top: 28rpx;
-	grid-template-columns: 1fr 190rpx;
-	gap: 18rpx;
 }
 
-.identify-button {
-	display: flex;
-	height: 74rpx;
-	align-items: center;
-	justify-content: center;
-	border-radius: 999rpx;
-	background: #315e4d;
-	box-shadow: 0 12rpx 28rpx rgba(49, 94, 77, 0.24);
-	color: #ffffff;
-	font-size: 23rpx;
-	font-weight: 800;
+.diary-review-entry {
+	margin-top: 28rpx;
 }
 
 .login-card,
@@ -204,5 +248,17 @@ export default {
 	color: #315e4d;
 	font-size: 23rpx;
 	font-weight: 800;
+}
+
+.diary-load-more {
+	display: flex;
+	width: 100%;
+	height: 78rpx;
+	margin-top: 20rpx;
+	align-items: center;
+	justify-content: center;
+	color: #315e4d;
+	font-size: 23rpx;
+	font-weight: 750;
 }
 </style>

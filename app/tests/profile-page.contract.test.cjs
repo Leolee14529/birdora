@@ -9,12 +9,11 @@ function read(relativePath) {
 	return fs.readFileSync(path.join(appRoot, relativePath), 'utf8')
 }
 
-test('profile page keeps the five private tool routes and profile Dock state', () => {
+test('profile page keeps four personal routes and delegates review work to the diary', () => {
 	const page = read('pages/profile/index.vue')
 	const expectedEntries = [
 		['观鸟成就', '/subpackages/profile/achievement/index'],
 		['观鸟日记', '/pages/diary/index'],
-		['复盘管理', '/subpackages/assets/review/index'],
 		['个人信息', '/subpackages/profile/info/index'],
 		['账号与安全', '/subpackages/profile/settings/index']
 	]
@@ -24,6 +23,7 @@ test('profile page keeps the five private tool routes and profile Dock state', (
 	}
 	assert.match(page, /<BottomNav active="profile"/)
 	assert.match(page, /<AppHeader title="我的" :back="false"/)
+	assert.doesNotMatch(page, /复盘管理|\/subpackages\/assets\/review\/index/)
 	assert.doesNotMatch(page, /社区|关注|粉丝|点赞|评论|私信|公开发布/)
 })
 
@@ -50,15 +50,15 @@ test('profile visual system uses grouped editorial hierarchy and one icon family
 	assert.match(menu, /aria-role="button"/)
 	assert.match(menu, /:aria-label="'打开' \+ item\.label"/)
 
-	for (const icon of ['medal', 'notebook', 'clipboard-text', 'user-circle', 'shield-check', 'caret-right']) {
+	for (const icon of ['medal', 'notebook', 'user-circle', 'shield-check', 'caret-right']) {
 		assert.match(source, new RegExp(`/static/birdora/profile/${icon}\\.svg`))
 	}
 })
 
-test('profile uses redirect navigation for the diary primary destination', () => {
+test('profile redirects through the shared primary-route helper for diary', () => {
 	const page = read('pages/profile/index.vue')
 
-	assert.match(page, /item\.url === '\/pages\/diary\/index'[\s\S]+uni\.redirectTo\(\{ url: item\.url \}\)/)
+	assert.match(page, /item\.url === ROUTES\.DIARY[\s\S]+switchPrimary\(item\.url\)/)
 })
 
 test('profile refresh keeps pending changes ahead of the remote profile fetch', () => {

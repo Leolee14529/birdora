@@ -3,7 +3,7 @@
 		<image class="device-card__image" :src="image" mode="aspectFit" />
 		<view class="device-card__footer">
 			<text>{{ name }}</text>
-			<image class="device-card__arrow" src="/static/birdora/device-arrow.png" mode="aspectFit" />
+			<image class="device-card__arrow" src="/static/birdora/profile/caret-right.svg" mode="aspectFit" aria-hidden="true" />
 		</view>
 	</view>
 </template>
@@ -42,6 +42,6 @@ export default {
 
 .device-card__arrow {
 	width: 28rpx;
-	height: 40rpx;
+	height: 28rpx;
 }
 </style>

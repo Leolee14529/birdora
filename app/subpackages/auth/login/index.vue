@@ -5,24 +5,43 @@
 
 		<view class="login-page__content">
 			<AuthIntro title="邮箱密码登录" subtitle="欢迎回来，继续你的观鸟之旅" />
-			<DarkInputField v-model="email" icon="✉" placeholder="请输入邮箱" />
+			<DarkInputField
+				v-model="email"
+				icon="/static/birdora/icons/envelope.svg"
+				:error="emailError"
+				placeholder="请输入邮箱"
+				@input="emailError = ''"
+			/>
 			<DarkInputField
 				v-model="password"
-				icon="♙"
+				icon="/static/birdora/icons/lock-key.svg"
 				:password="!showPassword"
 				:visible="showPassword"
+				:error="passwordError"
 				placeholder="请输入密码"
 				toggleable
+				@input="passwordError = ''"
 				@toggle="showPassword = !showPassword"
 			/>
 
 			<view class="login-page__links">
-				<text class="login-page__register" @click="openRegister">注册 ›</text>
+				<button class="login-page__register" @click="openRegister">
+					<text>注册</text>
+					<image src="/static/birdora/icons/caret-left-white.svg" mode="aspectFit" aria-hidden="true" />
+				</button>
 			</view>
 
-			<button class="primary-button login-page__button" @click="login">登录</button>
+			<button
+				class="primary-button login-page__button"
+				hover-class="primary-button--pressed"
+				:loading="submitting"
+				:disabled="submitting"
+				@click="login"
+			>
+				{{ submitting ? '正在登录…' : '登录' }}
+			</button>
 			<FormErrorText :message="errorText" dark />
-			<AgreementRow :checked="agreed" dark @toggle="agreed = !agreed" />
+			<AgreementRow :checked="agreed" dark @toggle="toggleAgreement" />
 		</view>
 	</view>
 </template>
@@ -35,6 +54,7 @@ import AuthIntro from '@/components/auth/AuthIntro.vue'
 import DarkInputField from '@/components/auth/DarkInputField.vue'
 import { post, setToken } from '@/common/request.js'
 import { setCachedUser } from '@/common/user.js'
+import { redirect, relaunch, ROUTES, safeInternalRoute, withQuery } from '@/common/routes.js'
 
 export default {
 	components: { AgreementRow, AppHeader, AuthIntro, DarkInputField, FormErrorText },
@@ -42,37 +62,54 @@ export default {
 		return {
 			email: '',
 			password: '',
+			redirect: ROUTES.HOME,
+			emailError: '',
+			passwordError: '',
 			errorText: '',
 			showPassword: false,
-			agreed: false
+			agreed: false,
+			submitting: false
 		}
+	},
+	onLoad(options) {
+		this.redirect = safeInternalRoute(options && options.redirect, ROUTES.HOME)
 	},
 	methods: {
 		async login() {
+			if (this.submitting) return
+			this.emailError = ''
+			this.passwordError = ''
+			this.errorText = ''
+			if (!/.+@.+\..+/.test(this.email)) {
+				this.emailError = '请输入有效的邮箱地址'
+				return
+			}
+			if (this.password.length < 6) {
+				this.passwordError = '密码至少需要 6 个字符'
+				return
+			}
 			if (!this.agreed) {
 				this.errorText = '请先阅读并同意用户协议与隐私政策'
 				return
 			}
-			if (!/.+@.+\..+/.test(this.email)) {
-				this.errorText = '请输入有效的邮箱地址'
-				return
-			}
-			if (this.password.length < 6) {
-				this.errorText = '密码至少需要 6 个字符'
-				return
-			}
-			this.errorText = ''
+			this.submitting = true
 			try {
 				const data = await post('/auth/login', { email: this.email, password: this.password }, { auth: false })
 				setToken(data.token)
 				setCachedUser(data.user)
-				uni.reLaunch({ url: '/pages/home/index' })
+				relaunch(this.redirect)
 			} catch (error) {
 				this.errorText = error.message || '登录失败，请检查账号密码'
+			} finally {
+				this.submitting = false
 			}
 		},
 		openRegister() {
-			uni.redirectTo({ url: '/subpackages/auth/birth/index' })
+			redirect(withQuery(ROUTES.AUTH_BIRTH, { redirect: this.redirect }))
+		},
+		toggleAgreement() {
+			this.agreed = !this.agreed
+			this.errorText = ''
 		}
 	}
 }
@@ -109,7 +146,17 @@ export default {
 }
 
 .login-page__register {
+	display: flex;
+	min-height: 56rpx;
+	align-items: center;
 	color: #ffffff;
+}
+
+.login-page__register image {
+	width: 24rpx;
+	height: 24rpx;
+	margin-left: 6rpx;
+	transform: rotate(180deg);
 }
 
 .login-page__button {

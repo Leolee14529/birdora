@@ -1,12 +1,12 @@
 <template>
-	<view class="hero-card glass-float" hover-class="hero-card--pressed" @click="$emit('select')">
+	<view class="hero-card glass-float">
 		<image class="hero-card__image" src="/static/birdora/home-hero-egret.jpg" mode="widthFix" />
 		<view class="hero-card__shade"></view>
 		<view class="hero-card__content">
 			<text class="hero-card__eyebrow">BIRDORA FIELD NOTES</text>
 			<text class="hero-card__title">看见、识别、记住\n每一次相遇</text>
-			<view class="hero-card__action glass-pill">开始识鸟</view>
 		</view>
+		<button class="hero-card__action glass-pill" hover-class="hero-card__action--pressed" aria-label="开始识鸟" @click="$emit('select')">开始识鸟</button>
 	</view>
 </template>
 
@@ -21,13 +21,9 @@ export default {
 .hero-card {
 	position: relative;
 	height: 352rpx;
-	margin-top: 48rpx;
+	margin-top: var(--bd-space-4, 32rpx);
 	overflow: hidden;
 	border-radius: 26rpx;
-}
-
-.hero-card--pressed {
-	opacity: 0.94;
 }
 
 .hero-card__image {
@@ -46,42 +42,55 @@ export default {
 }
 
 .hero-card__content {
-	position: relative;
+	position: absolute;
+	inset: 0;
 	display: flex;
 	height: 100%;
-	padding: 38rpx 42rpx;
+	padding: 38rpx 42rpx 34rpx;
 	flex-direction: column;
 	align-items: flex-start;
-	justify-content: center;
+	justify-content: flex-end;
 	color: #ffffff;
 }
 
 .hero-card__eyebrow {
 	color: #ffffff;
-	font-size: 19rpx;
+	font-size: 20rpx;
 	font-weight: 700;
 	letter-spacing: 3rpx;
+	line-height: 1.2;
 	opacity: 0.78;
 	text-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.35);
 }
 
 .hero-card__title {
-	margin: 16rpx 0 0;
-	font-size: 42rpx;
+	max-width: 370rpx;
+	margin: 12rpx 0 0;
+	font-size: 40rpx;
 	font-weight: 700;
-	line-height: 1.25;
+	line-height: 1.18;
 	text-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.4);
 }
 
 .hero-card__action {
+	position: absolute;
+	right: 30rpx;
+	bottom: 28rpx;
+	z-index: 2;
 	display: flex;
-	height: 54rpx;
-	margin-top: 22rpx;
-	padding: 0 24rpx;
+	min-width: 170rpx;
+	height: 88rpx;
+	padding: 0 28rpx;
 	align-items: center;
+	justify-content: center;
 	background: rgba(255, 255, 255, 0.84);
 	color: #244e3e;
-	font-size: 23rpx;
+	font-size: 24rpx;
 	font-weight: 800;
+}
+
+.hero-card__action--pressed {
+	opacity: 0.88;
+	transform: scale(0.97);
 }
 </style>

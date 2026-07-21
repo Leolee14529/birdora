@@ -1,57 +1,24 @@
-import { get, put } from './request.js'
+import { get, put, toApiUrl } from './request.js'
 
-// 复盘页装饰资源（hero 图保留本地静态）
+const REVIEW_ASSET_ROOT = '/subpackages/assets/static/birdora/review'
+
+// 复盘页装饰资源与无媒体记录的兜底图均由复盘分包持有。
 export const reviewImages = {
-  hero: '/static/birdora/review/review-hero.jpg',
-  thumbs: [
-    '/static/birdora/review/review-thumb-1.jpg',
-    '/static/birdora/review/review-thumb-2.jpg',
-    '/static/birdora/review/review-thumb-3.jpg',
-    '/static/birdora/review/review-thumb-4.jpg'
-  ]
+  hero: `${REVIEW_ASSET_ROOT}/review-hero.jpg`,
+  fallback: `${REVIEW_ASSET_ROOT}/review-thumb-1.jpg`
 }
 
-// 复盘待办默认种子：仅在未登录或网络不可用时作为离线兜底。
-const DEFAULT_TASKS = [
-  { title: '补充 3 条未命名鸟种', done: false },
-  { title: '同步眼镜端 2 段音频', done: false },
-  { title: '归档本周精选照片', done: true }
-]
-
-const TASKS_KEY = 'birdora_review_tasks'
-
-function getLocalReviewTasks() {
-  const saved = uni.getStorageSync(TASKS_KEY)
-  if (saved && saved.length) return saved
-  const seeded = DEFAULT_TASKS.map((t) => ({ ...t }))
-  uni.setStorageSync(TASKS_KEY, seeded)
-  return seeded
-}
-
-// 登录状态优先读取 PostgreSQL；失败时仍可使用本地离线待办。
 export async function getReviewTasks() {
-  try {
-    const tasks = await get('/review-tasks')
-    uni.setStorageSync(TASKS_KEY, tasks)
-    return tasks
-  } catch (error) {
-    return getLocalReviewTasks()
-  }
+  const tasks = await get('/review-tasks')
+  return Array.isArray(tasks) ? tasks : []
 }
 
-// 有后端 id 的待办写回 PostgreSQL；离线兜底项继续保存在本机。
 export async function toggleReviewTask(task) {
-  const nextDone = !task.done
-  let updated = { ...task, done: nextDone }
-  if (task.id) updated = await put(`/review-tasks/${task.id}`, { done: nextDone })
-  const tasks = getLocalReviewTasks().map((item) =>
-    (task.id ? item.id === task.id : item.title === task.title) ? updated : item
-  )
-  uni.setStorageSync(TASKS_KEY, tasks)
-  return updated
+  const id = requirePositiveId(task && task.id, '复盘任务')
+  return put(`/review-tasks/${id}`, { done: !task.done })
 }
 
-const DEFAULT_IMAGE = reviewImages.thumbs[0]
+const DEFAULT_IMAGE = reviewImages.fallback
 
 // 后端状态枚举 ↔ 前端中文
 const STATUS_CN = { pending: '待复盘', confirmed: '已确认', archived: '已归档', supplement: '待补充' }
@@ -68,7 +35,24 @@ function formatTime(iso) {
 }
 
 // 后端 observation → 前端 record（页面/组件用的字段结构）
-function toRecord(obs) {
+function mediaSummary(mediaAssets = []) {
+  const images = mediaAssets.filter((item) => item.type === 'image').length
+  const audios = mediaAssets.filter((item) => item.type === 'audio').length
+  const parts = []
+  if (images) parts.push(`照片 ${images} 张`)
+  if (audios) parts.push(`音频 ${audios} 段`)
+  return parts.join('，') || '暂无关联素材'
+}
+
+function requirePositiveId(value, label = '记录') {
+  const id = Number(value)
+  if (!Number.isInteger(id) || id <= 0) throw new Error(`${label}编号无效`)
+  return id
+}
+
+export function toReviewRecord(obs = {}) {
+  const mediaAssets = Array.isArray(obs.mediaAssets) ? obs.mediaAssets : []
+  const mediaUrl = mediaAssets[0] && mediaAssets[0].url
   return {
     id: obs.id,
     title: obs.title || '未命名观测',
@@ -76,26 +60,28 @@ function toRecord(obs) {
     time: formatTime(obs.observedAt || obs.createdAt),
     location: obs.locationName || '',
     species: obs.species ? obs.species.comName : '待确认',
-    image: (obs.mediaAssets && obs.mediaAssets[0] && obs.mediaAssets[0].url) || DEFAULT_IMAGE,
+    image: mediaUrl ? toApiUrl(mediaUrl) : DEFAULT_IMAGE,
     tags: obs.species ? [obs.species.comName] : [],
     note: obs.note || '',
-    assets: ''
+    assets: mediaSummary(mediaAssets)
   }
 }
 
 export async function getReviewRecords() {
   const data = await get('/observations', { size: 50 })
-  return (data.items || []).map(toRecord)
+  return (data.items || []).map(toReviewRecord)
 }
 
 export async function getReviewRecord(id) {
-  const obs = await get(`/observations/${id}`)
-  return toRecord(obs)
+  const recordId = requirePositiveId(id)
+  const obs = await get(`/observations/${recordId}`)
+  return toReviewRecord(obs)
 }
 
 export async function saveReviewRecord(id, patch) {
+  const recordId = requirePositiveId(id)
   const body = { ...patch }
   if (body.status) body.status = STATUS_EN[body.status] || body.status
-  const obs = await put(`/observations/${id}`, body)
-  return toRecord(obs)
+  const obs = await put(`/observations/${recordId}`, body)
+  return toReviewRecord(obs)
 }

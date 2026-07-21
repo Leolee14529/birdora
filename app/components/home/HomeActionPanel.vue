@@ -4,8 +4,8 @@
 			<text>今日行动</text>
 		</view>
 		<view class="action-panel__grid">
-			<view v-for="item in actions" :key="item.key" class="action-card" @click="$emit('select', item)">
-				<text class="action-card__icon">{{ item.icon }}</text>
+			<view v-for="item in actions" :key="item.key" class="action-card" hover-class="action-card--pressed" @click="$emit('select', item)">
+				<image class="action-card__icon" :src="item.icon" mode="aspectFit" aria-hidden="true" />
 				<text class="action-card__title">{{ item.title }}</text>
 				<text class="action-card__desc">{{ item.desc }}</text>
 			</view>
@@ -20,8 +20,8 @@ export default {
 	data() {
 		return {
 			actions: [
-				{ key: 'device', icon: '◇', title: '连接设备', desc: '检查眼镜状态' },
-				{ key: 'observe', icon: '◎', title: '发布观测', desc: '记录鸟种与位置' }
+				{ key: 'device', icon: '/static/birdora/icons/device-mobile.svg', title: '连接设备', desc: '检查眼镜状态' },
+				{ key: 'observe', icon: '/static/birdora/icons/binoculars.svg', title: '写日记', desc: '记录鸟种与位置' }
 			]
 		}
 	}
@@ -59,25 +59,30 @@ export default {
 	border-radius: 18rpx;
 	background: rgba(52, 92, 76, 0.08);
 	box-shadow: 0 0 0 1rpx rgba(255, 255, 255, 0.4) inset;
+	transition: opacity 0.16s ease-out, transform 0.16s ease-out;
+}
+
+.action-card--pressed {
+	opacity: 0.82;
+	transform: scale(0.98);
 }
 
 .action-card__icon {
-	color: #2f6b51;
-	font-size: 34rpx;
-	font-weight: 700;
+	width: 36rpx;
+	height: 36rpx;
 }
 
 .action-card__title {
 	margin-top: 12rpx;
 	color: #183329;
-	font-size: 23rpx;
+	font-size: 25rpx;
 	font-weight: 700;
 }
 
 .action-card__desc {
 	margin-top: 7rpx;
 	color: #7c8c85;
-	font-size: 18rpx;
+	font-size: 22rpx;
 	line-height: 1.4;
 }
 </style>

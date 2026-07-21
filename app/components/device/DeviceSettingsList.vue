@@ -1,10 +1,10 @@
 <template>
 	<view class="device-settings">
 		<view v-for="item in settings" :key="item.label" class="device-settings__row">
-			<text class="device-settings__icon">{{ item.icon }}</text>
+			<image class="device-settings__icon" :src="item.icon" mode="aspectFit" aria-hidden="true" />
 			<text class="device-settings__label">{{ item.label }}</text>
 			<text class="device-settings__value">{{ item.value }}</text>
-			<text>›</text>
+			<image class="device-settings__caret" src="/static/birdora/profile/caret-right.svg" mode="aspectFit" aria-hidden="true" />
 		</view>
 	</view>
 </template>
@@ -31,8 +31,10 @@ export default {
 }
 
 .device-settings__icon {
-	width: 55rpx;
-	font-size: 29rpx;
+	width: 32rpx;
+	height: 32rpx;
+	margin-right: 23rpx;
+	flex: 0 0 32rpx;
 }
 
 .device-settings__label {
@@ -43,6 +45,12 @@ export default {
 .device-settings__value {
 	margin-right: 18rpx;
 	color: #8b9490;
-	font-size: 21rpx;
+	font-size: 23rpx;
+}
+
+.device-settings__caret {
+	width: 26rpx;
+	height: 26rpx;
+	flex: 0 0 26rpx;
 }
 </style>

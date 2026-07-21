@@ -2,8 +2,7 @@
 	<scroll-view class="bird-scroll" scroll-x :show-scrollbar="false">
 		<view class="bird-list">
 			<view v-for="bird in birds" :key="bird.id || bird.name" class="bird-card glass-float" hover-class="bird-card--pressed" @click="$emit('select', bird)">
-				<image v-if="bird.hasSpeciesPhoto !== false" class="bird-card__image" :src="bird.image" mode="aspectFill" />
-				<view v-else class="bird-card__placeholder"><text>B</text></view>
+				<SpeciesImage class="bird-card__image" :src="bird.image" :fallback-src="bird.fallbackImage" :name="bird.name" :has-photo="bird.hasSpeciesPhoto !== false" />
 				<view class="bird-card__shade"></view>
 				<view class="bird-card__content">
 					<text class="bird-card__name">{{ bird.name }}</text>
@@ -15,8 +14,11 @@
 </template>
 
 <script>
+import SpeciesImage from '@/components/common/SpeciesImage.vue'
+
 export default {
 	name: 'BirdSpeciesScroll',
+	components: { SpeciesImage },
 	props: {
 		birds: { type: Array, default: () => [] }
 	},
@@ -32,7 +34,7 @@ export default {
 
 .bird-list {
 	display: flex;
-	padding: 10rpx 6rpx 36rpx;
+	padding: var(--bd-space-1, 8rpx) 6rpx 28rpx;
 	gap: 22rpx;
 }
 
@@ -51,22 +53,11 @@ export default {
 }
 
 .bird-card__image,
-.bird-card__shade,
-.bird-card__placeholder {
+.bird-card__shade {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
-}
-
-.bird-card__placeholder {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background: linear-gradient(145deg, #244e3e, #6f8f7d);
-	color: rgba(255, 255, 255, 0.54);
-	font-size: 88rpx;
-	font-weight: 850;
 }
 
 .bird-card__shade {
@@ -102,9 +93,13 @@ export default {
 	display: -webkit-box;
 	margin-top: 8rpx;
 	overflow: hidden;
+	font-family: var(--bd-font-editorial-serif, Georgia, "Times New Roman", serif);
 	font-size: 22rpx;
+	font-style: italic;
+	font-weight: 400;
+	letter-spacing: 0.3rpx;
 	line-height: 1.3;
-	opacity: 0.75;
+	opacity: 0.82;
 	/* 学名最多两行，超出省略 */
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;

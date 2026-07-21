@@ -17,19 +17,22 @@
 import AppHeader from '@/components/common/AppHeader.vue'
 import AuthIntro from '@/components/auth/AuthIntro.vue'
 import BirthCalendar from '@/components/auth/BirthCalendar.vue'
+import { navigate, ROUTES, safeInternalRoute, withQuery } from '@/common/routes.js'
 
 export default {
 	components: { AppHeader, AuthIntro, BirthCalendar },
 	data() {
 		return {
-			selectedDate: '2000-01-01'
+			selectedDate: '2000-01-01',
+			redirect: ''
 		}
+	},
+	onLoad(options) {
+		this.redirect = safeInternalRoute(options && options.redirect)
 	},
 	methods: {
 		next() {
-			uni.navigateTo({
-				url: `/subpackages/auth/email/index?birthday=${encodeURIComponent(this.selectedDate)}`
-			})
+			navigate(withQuery(ROUTES.AUTH_EMAIL, { birthday: this.selectedDate, redirect: this.redirect }))
 		}
 	}
 }
