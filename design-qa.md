@@ -27,9 +27,24 @@
 
 ## 证据
 
+- 视觉真值：`C:\Users\ADMINI~1\AppData\Local\Temp\codex-clipboard-b726b2ea-6893-4bee-a955-4b3d52c8b49b.png`（853×1844，识鸟选中态）。
 - 最终识鸟页截图：`.tmp/gui-check/20260721-dock-final/recognition-compact-final.png`
 - 修改前/修改后同屏对比：`.tmp/gui-check/20260721-dock-final/dock-comparison-final.png`
 - 证据目录属于本地忽略目录，不进入发布包；源代码、测试和参数记录进入 Git。
+
+## 同状态视觉对照
+
+- 对照 viewport：参考图按比例归一到实现截图的 320×693；两者都是识鸟选中态，并保留 iPhone 底部安全区。
+- 全屏证据：只用于核对设备纵横比、Dock 贴底关系和安全区，不比较登录门禁与识别结果正文，因为两张图的业务状态不同。
+- 聚焦证据：对照两图最底部 Dock，并同时查看 `dock-comparison-final.png`；字体层级、四等分布局、森林绿激活色、灰色未激活态和真实线性图标一致。
+- 参考图原本是纵向圆形/胶囊选中态；用户随后明确要求改成正方形或长方形并降低 Dock 高度，因此最终的 `128rpx × 64rpx` 横向矩形和 `76rpx` 内容区属于已确认的意图变更，不是设计漂移。
+- 参考图的“社区”按产品边界替换为“我的”；轮廓、位置和状态层级保留，但不接入社区能力。
+
+## 设计 QA 发现
+
+未发现 Dock 范围内仍需修复的 P0/P1/P2。字体、间距、颜色、图标质量和四项文案均已逐项检查；图标为本地 Phosphor SVG，不使用 emoji、文本字形或 CSS 假图标。参考图的正文鸟图和识别结果不属于本次 Dock 专项，未用访客页进行错误的一致性判断。
+
+比较历史：初版选中态为纵向椭圆且内容区 `112rpx`；修复为横向矩形、内容区 `76rpx` 后重新截图，对照未再发现 Dock 范围的 P0/P1/P2。
 
 ## 已知非阻塞项
 
@@ -42,3 +57,5 @@
 - `.tmp/gui-check/20260722-diary-masonry-final/recognition-retry/report.json` 单独验证访客识鸟页并跳转登录页，通过且 0 exception、0 console event。
 - 最新源码已通过 HBuilderX 编译和微信开发者工具 CLI preview；随后 GUI 自动化因 DevTools 只显示空白 NW.js 窗口而无法重新连接，归类为宿主 IDE 会话阻塞，不能据此宣称最终 HEAD 五路由全量通过。
 - 顶部“写日记”和有数据的双列私人流目前由源码合约测试覆盖，尚缺有效生产 JWT 下的登录态真机/GUI 截图。
+
+final result: passed
