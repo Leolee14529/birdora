@@ -58,16 +58,23 @@ const routes = [
 		async action(page, miniProgram) {
 			const rows = await page.$$('.profile-menu__row')
 			const activeItem = await page.$('.bottom-nav__item--active')
+			const bottomNav = await page.$('.bottom-nav')
 			const activeText = activeItem ? await activeItem.text() : ''
-			if (rows.length !== 5) return { ok: false, detail: `menu rows: ${rows.length}` }
+			if (rows.length !== 5 || !bottomNav) {
+				return { ok: false, detail: `profile elements missing; menu rows: ${rows.length}` }
+			}
+			const [lastRowOffset, lastRowSize, navOffset] = await Promise.all([
+				rows[4].offset(), rows[4].size(), bottomNav.offset()
+			])
+			const dockClear = lastRowOffset.top + lastRowSize.height <= navOffset.top
 			await rows[3].tap()
 			const target = await waitForPath(miniProgram, 'subpackages/profile/info/index')
-			const ok = target.path === 'subpackages/profile/info/index' && activeText.includes('我的')
+			const ok = target.path === 'subpackages/profile/info/index' && activeText.includes('我的') && dockClear
 			if (target.path === 'subpackages/profile/info/index') {
 				await miniProgram.navigateBack()
 				await new Promise((resolve) => setTimeout(resolve, 800))
 			}
-			return { ok, detail: `${activeText} -> ${target.path}` }
+			return { ok, detail: `${activeText} -> ${target.path}; Dock clear: ${dockClear}` }
 		}
 	},
 	{

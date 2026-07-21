@@ -12,7 +12,7 @@
 					class="profile-menu__row"
 					hover-class="profile-menu__row--pressed"
 					:hover-stay-time="80"
-					role="button"
+					aria-role="button"
 					:aria-label="'打开' + item.label"
 					@click="$emit('select', item)"
 				>

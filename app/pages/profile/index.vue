@@ -56,6 +56,10 @@ export default {
 		},
 		openItem(item) {
 			if (item.url) {
+				if (item.url === '/pages/diary/index') {
+					uni.redirectTo({ url: item.url })
+					return
+				}
 				uni.navigateTo({ url: item.url })
 			}
 		}

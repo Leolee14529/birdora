@@ -44,12 +44,21 @@ test('profile visual system uses grouped editorial hierarchy and one icon family
 	assert.match(summary, /@error="useFallbackAvatar"/)
 	assert.match(summary, /MY BIRDORA/)
 	assert.match(summary, /仅自己可见/)
-	assert.match(menu, /role="button"/)
+	assert.match(summary, /\.profile-card__body\s*\{[^}]*min-width:\s*0/s)
+	assert.match(summary, /\.profile-card__name\s*\{[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/s)
+	assert.match(summary, /\.profile-card__id\s*\{[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/s)
+	assert.match(menu, /aria-role="button"/)
 	assert.match(menu, /:aria-label="'打开' \+ item\.label"/)
 
 	for (const icon of ['medal', 'notebook', 'clipboard-text', 'user-circle', 'shield-check', 'caret-right']) {
 		assert.match(source, new RegExp(`/static/birdora/profile/${icon}\\.svg`))
 	}
+})
+
+test('profile uses redirect navigation for the diary primary destination', () => {
+	const page = read('pages/profile/index.vue')
+
+	assert.match(page, /item\.url === '\/pages\/diary\/index'[\s\S]+uni\.redirectTo\(\{ url: item\.url \}\)/)
 })
 
 test('profile refresh keeps pending changes ahead of the remote profile fetch', () => {

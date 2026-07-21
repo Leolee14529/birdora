@@ -143,6 +143,7 @@ export default {
 
 .profile-card__body {
 	display: flex;
+	min-width: 0;
 	flex: 1;
 	flex-direction: column;
 	align-items: flex-start;
@@ -150,16 +151,24 @@ export default {
 }
 
 .profile-card__name {
+	max-width: 100%;
+	overflow: hidden;
 	color: #17352a;
 	font-size: 36rpx;
 	font-weight: 800;
 	letter-spacing: 1rpx;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .profile-card__id {
+	max-width: 100%;
 	margin-top: 7rpx;
+	overflow: hidden;
 	color: #607069;
 	font-size: 22rpx;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .profile-card__level {
