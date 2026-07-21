@@ -1,18 +1,23 @@
 import { asyncHandler, ok } from '../../utils/appError.js'
 import * as authService from './auth.service.js'
 
-export const register = asyncHandler(async (req, res) => {
-  ok(res, await authService.register(req.body))
-})
+export function createAuthController(service = authService) {
+  return {
+    register: asyncHandler(async (req, res) => {
+      ok(res, await service.register(req.body))
+    }),
+    login: asyncHandler(async (req, res) => {
+      ok(res, await service.login(req.body))
+    }),
+    wxLogin: asyncHandler(async (req, res) => {
+      ok(res, await service.wxLogin(req.body))
+    }),
+    me: asyncHandler(async (req, res) => {
+      ok(res, await service.getMe(req.userId))
+    })
+  }
+}
 
-export const login = asyncHandler(async (req, res) => {
-  ok(res, await authService.login(req.body))
-})
+const controller = createAuthController()
 
-export const wxLogin = asyncHandler(async (req, res) => {
-  ok(res, await authService.wxLogin(req.body))
-})
-
-export const me = asyncHandler(async (req, res) => {
-  ok(res, await authService.getMe(req.userId))
-})
+export const { register, login, wxLogin, me } = controller

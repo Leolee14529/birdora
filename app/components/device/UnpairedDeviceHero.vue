@@ -1,6 +1,6 @@
 <template>
 	<view class="unpaired-hero">
-		<image src="/static/birdora/glasses.jpg" mode="aspectFit" />
+		<image class="unpaired-hero__image" src="/static/birdora/glasses.jpg" mode="aspectFit" />
 	</view>
 </template>
 
@@ -21,7 +21,7 @@ export default {
 	background: #ffffff;
 }
 
-.unpaired-hero image {
+.unpaired-hero__image {
 	width: 90%;
 	height: 420rpx;
 }

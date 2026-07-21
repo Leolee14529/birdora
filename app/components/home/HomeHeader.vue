@@ -6,7 +6,7 @@
 				class="home-header__tab"
 				:class="{ 'home-header__tab--active': active === 'recommend' }"
 				@click="openRecommend"
-			>推荐</text>
+			>精选</text>
 			<text
 				class="home-header__tab"
 				:class="{ 'home-header__tab--active': active === 'discover' }"

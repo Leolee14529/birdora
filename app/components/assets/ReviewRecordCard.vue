@@ -8,7 +8,7 @@
 			</view>
 			<text class="record-card__meta">{{ record.time }} · {{ record.location }}</text>
 			<view class="record-card__tags">
-				<text v-for="tag in record.tags" :key="tag">#{{ tag }}</text>
+				<text v-for="tag in record.tags" :key="tag" class="record-card__tag">#{{ tag }}</text>
 			</view>
 		</view>
 	</view>
@@ -115,7 +115,7 @@ export default {
 	overflow: hidden;
 }
 
-.record-card__tags text {
+.record-card__tag {
 	flex-shrink: 0;
 	color: #47735f;
 	font-size: 19rpx;

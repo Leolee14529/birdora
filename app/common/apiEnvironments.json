@@ -1,0 +1,5 @@
+{
+  "develop": "https://api.birdai-glasses.com/api",
+  "trial": "https://api.birdai-glasses.com/api",
+  "release": "https://api.birdai-glasses.com/api"
+}

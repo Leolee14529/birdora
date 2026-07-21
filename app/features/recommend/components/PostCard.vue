@@ -10,9 +10,7 @@
 			<AuthorMini
 				:author-name="post.authorName"
 				:avatar-url="post.avatarUrl"
-				:like-count="post.likeCount"
-				:liked="liked"
-				@like="toggleLike"
+				:show-likes="false"
 			/>
 		</view>
 	</view>
@@ -29,23 +27,10 @@ export default {
 		post: { type: Object, required: true }
 	},
 	emits: ['select'],
-	data() {
-		return {
-			liked: false
-		}
-	},
 	computed: {
 		coverHeight() {
 			const ratio = Number(this.post.imageRatio) || 1.2
 			return Math.max(260, Math.min(470, Math.round(300 * ratio)))
-		}
-	},
-	methods: {
-		toggleLike() {
-			// First version only changes local visual state; real likes can be
-			// connected later from the page layer without changing this card UI.
-			this.liked = !this.liked
-			uni.showToast({ title: this.liked ? '已喜欢' : '已取消', icon: 'none' })
 		}
 	}
 }

@@ -2,9 +2,34 @@ import dotenv from 'dotenv'
 
 dotenv.config()
 
+const nodeEnv = process.env.NODE_ENV || 'development'
+
+const PLACEHOLDER_VALUES = new Set([
+  '',
+  'change-me',
+  'your-secret-here',
+  'your-database-url-here'
+])
+
+function positiveInteger(value, fallback) {
+  const parsed = Number(value)
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback
+}
+
+function parseTrustProxy(value) {
+  if (!value || value === 'false') return false
+  if (value === 'true') return true
+  if (/^\d+$/.test(value)) return Number(value)
+  return value
+}
+
 export const config = {
-  port: Number(process.env.PORT) || 3000,
+  nodeEnv,
+  appVersion: process.env.APP_VERSION || '1.1.1',
+  port: positiveInteger(process.env.PORT, 3000),
   host: process.env.HOST || '127.0.0.1',
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY || (nodeEnv === 'production' ? 'loopback' : '')),
+  databaseUrl: process.env.DATABASE_URL || '',
   jwtSecret: process.env.JWT_SECRET || 'change-me',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   ai: {
@@ -15,7 +40,12 @@ export const config = {
   },
   wx: {
     appid: process.env.WX_APPID || '',
-    appsecret: process.env.WX_APPSECRET || ''
+    appsecret: process.env.WX_APPSECRET || '',
+    code2SessionTimeoutMs: positiveInteger(process.env.WX_CODE_TIMEOUT_MS, 5000)
+  },
+  authRateLimit: {
+    windowMs: positiveInteger(process.env.AUTH_RATE_LIMIT_WINDOW_MS, 60000),
+    max: positiveInteger(process.env.AUTH_RATE_LIMIT_MAX, 30)
   },
   minio: {
     endPoint: process.env.MINIO_ENDPOINT || 'localhost',
@@ -28,6 +58,31 @@ export const config = {
     accessKey: process.env.MINIO_ACCESS_KEY || 'minioadmin',
     secretKey: process.env.MINIO_SECRET_KEY || 'minioadmin',
     bucket: process.env.MINIO_BUCKET || 'birdora'
+  }
+}
+
+function isPlaceholder(value) {
+  return PLACEHOLDER_VALUES.has(typeof value === 'string' ? value.trim().toLowerCase() : '')
+}
+
+/**
+ * Fail closed before a production listener is opened. Messages name missing
+ * fields only; values (especially AppSecret/JWT secret) are never included.
+ */
+export function assertProductionConfig(candidate = config) {
+  if (candidate.nodeEnv !== 'production') return
+
+  const invalid = []
+  const jwtSecret = typeof candidate.jwtSecret === 'string' ? candidate.jwtSecret : ''
+  const wxAppid = typeof candidate.wx?.appid === 'string' ? candidate.wx.appid : ''
+  const wxAppsecret = typeof candidate.wx?.appsecret === 'string' ? candidate.wx.appsecret : ''
+  if (isPlaceholder(candidate.databaseUrl)) invalid.push('DATABASE_URL')
+  if (isPlaceholder(jwtSecret) || jwtSecret.length < 32) invalid.push('JWT_SECRET')
+  if (!/^wx[A-Za-z0-9_-]{8,62}$/.test(wxAppid)) invalid.push('WX_APPID')
+  if (isPlaceholder(wxAppsecret) || wxAppsecret.length < 16) invalid.push('WX_APPSECRET')
+
+  if (invalid.length) {
+    throw new Error(`Production configuration is invalid: ${invalid.join(', ')}`)
   }
 }
 

@@ -8,3 +8,4 @@ dist/
 ai-service/.venv/
 ai-service/models/
 __pycache__/
+bin/

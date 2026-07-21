@@ -58,8 +58,14 @@ export async function update(userId, id, patch) {
 }
 
 export async function remove(userId, id) {
-  const existing = await prisma.observation.findUnique({ where: { id: Number(id) } })
+  const observationId = Number(id)
+  const existing = await prisma.observation.findUnique({ where: { id: observationId } })
   if (!existing || existing.userId !== userId) throw new AppError('记录不存在', 404)
-  await prisma.observation.delete({ where: { id: Number(id) } })
-  return { id: Number(id) }
+  await prisma.$transaction(async (tx) => {
+    await tx.reviewTask.deleteMany({ where: { userId, observationId } })
+    await tx.recognitionTask.deleteMany({ where: { userId, observationId } })
+    await tx.mediaAsset.updateMany({ where: { userId, observationId }, data: { observationId: null } })
+    await tx.observation.delete({ where: { id: observationId } })
+  })
+  return { id: observationId }
 }

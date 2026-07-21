@@ -1,6 +1,6 @@
 <template>
 	<view class="record-tabs">
-		<text v-for="tab in tabs" :key="tab" :class="{ active: activeTab === tab }" @click="$emit('change', tab)">{{ tab }}</text>
+		<text v-for="tab in tabs" :key="tab" class="record-tabs__item" :class="{ active: activeTab === tab }" @click="$emit('change', tab)">{{ tab }}</text>
 	</view>
 </template>
 
@@ -26,7 +26,7 @@ export default {
 	font-size: 22rpx;
 }
 
-.record-tabs text {
+.record-tabs__item {
 	height: 76rpx;
 	padding-top: 25rpx;
 }

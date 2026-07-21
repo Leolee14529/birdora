@@ -6,7 +6,7 @@
 		</view>
 		<view v-for="record in group.records" :key="record.time" class="record-card">
 			<text class="record-card__time">{{ record.time }}</text>
-			<image :src="record.image" mode="aspectFill" />
+			<image class="record-card__image" :src="record.image" mode="aspectFill" />
 			<view class="record-card__body">
 				<text class="record-card__name">{{ record.name }}</text>
 				<text class="record-card__location">⌖ {{ record.location }}</text>
@@ -63,7 +63,7 @@ export default {
 	font-weight: 650;
 }
 
-.record-card image {
+.record-card__image {
 	width: 84rpx;
 	height: 84rpx;
 	border-radius: 14rpx;

@@ -4,10 +4,23 @@ import { signToken } from '../../utils/jwt.js'
 import { AppError } from '../../utils/appError.js'
 import config from '../../config/index.js'
 import { randomUUID } from 'node:crypto'
+import {
+  createWechatCode2SessionClient,
+  WechatCode2SessionError
+} from '../../integrations/wechat/code2Session.client.js'
+
+const VALID_LOGIN_CODE = /^[\x21-\x7E]{6,256}$/
+const VALID_WX_IDENTIFIER = /^[A-Za-z0-9_-]{6,128}$/
+
+const defaultWechatClient = createWechatCode2SessionClient({
+  appid: config.wx.appid,
+  appsecret: config.wx.appsecret,
+  timeoutMs: config.wx.code2SessionTimeoutMs
+})
 
 // 过滤敏感字段后返回
 function publicUser(u) {
-  const { passwordHash, publicIdKey, ...rest } = u
+  const { passwordHash, publicIdKey, wxOpenid, wxUnionid, ...rest } = u
   return {
     ...rest,
     avatarUrl: u.avatarMediaId ? `/media/${u.avatarMediaId}/avatar` : u.avatarUrl
@@ -78,31 +91,71 @@ export async function login({ email, phone, password }) {
   return { token: signToken({ userId: user.id }), user: publicUser(user) }
 }
 
-export async function wxLogin({ code }) {
-  if (!config.wx.appid || !config.wx.appsecret) {
-    throw new AppError('微信登录未配置（缺少 appid/appsecret）', 500)
+function normalizeWxLoginCode(input) {
+  if (input == null || input === '') throw new AppError('缺少 code')
+  if (typeof input !== 'string') throw new AppError('微信登录凭证格式不正确')
+  const code = input.trim()
+  if (!VALID_LOGIN_CODE.test(code)) throw new AppError('微信登录凭证格式不正确')
+  return code
+}
+
+function mapWechatError(error) {
+  if (!(error instanceof WechatCode2SessionError)) return error
+  if (error.kind === 'invalid_code') {
+    return new AppError('微信登录凭证已失效，请重试', 401)
   }
-  if (!code) throw new AppError('缺少 code')
+  if (error.kind === 'timeout') {
+    return new AppError('微信登录服务响应超时，请重试', 504)
+  }
+  return new AppError('微信登录服务暂不可用，请稍后重试', 502)
+}
 
-  const url = `https://api.weixin.qq.com/sns/jscode2session?appid=${config.wx.appid}&secret=${config.wx.appsecret}&js_code=${code}&grant_type=authorization_code`
-  const resp = await fetch(url)
-  const data = await resp.json()
-  if (data.errcode) throw new AppError(`微信登录失败: ${data.errmsg}`, 400)
+/**
+ * Build the WeChat login use-case with injectable boundaries. The default
+ * export below preserves the existing controller contract.
+ */
+export function createWxLoginService({
+  prismaClient = prisma,
+  exchangeCode = defaultWechatClient.exchange,
+  tokenSigner = signToken,
+  publicIdentityFactory = newPublicIdentity
+} = {}) {
+  return async function loginWithWechat(input = {}) {
+    const code = normalizeWxLoginCode(input?.code)
 
-  const { openid, unionid } = data
-  let user = await prisma.user.findUnique({ where: { wxOpenid: openid } })
-  if (!user) {
-    user = await prisma.user.create({
-      data: {
-        wxOpenid: openid,
-        wxUnionid: unionid || null,
+    let session
+    try {
+      session = await exchangeCode(code)
+    } catch (error) {
+      throw mapWechatError(error)
+    }
+
+    if (!session || !VALID_WX_IDENTIFIER.test(session.openid || '')) {
+      throw new AppError('微信登录服务暂不可用，请稍后重试', 502)
+    }
+    if (session.unionid != null && !VALID_WX_IDENTIFIER.test(session.unionid)) {
+      throw new AppError('微信登录服务暂不可用，请稍后重试', 502)
+    }
+
+    const user = await prismaClient.user.upsert({
+      where: { wxOpenid: session.openid },
+      update: session.unionid ? { wxUnionid: session.unionid } : {},
+      create: {
+        wxOpenid: session.openid,
+        wxUnionid: session.unionid || null,
         nickname: '微信用户',
-        ...newPublicIdentity()
+        ...publicIdentityFactory()
       }
     })
+
+    return {
+      token: tokenSigner({ userId: user.id }),
+      user: publicUser(user)
+    }
   }
-  return { token: signToken({ userId: user.id }), user: publicUser(user) }
 }
+
+export const wxLogin = createWxLoginService()
 
 export async function getMe(userId) {
   const user = await prisma.user.findUnique({ where: { id: userId } })

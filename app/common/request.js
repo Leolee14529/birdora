@@ -1,10 +1,28 @@
-// Birdora 前端 API 请求封装
-// 本机全栈演示：连本机后端（PG 在 localhost:5433，1386 鸟种已 seed）
-// 本地后端示例：'http://localhost:3000/api'
-// 线上正式版：'https://api.birdai-glasses.com/api'
-export const BASE_URL = 'https://api.birdai-glasses.com/api'
+// Birdora 前端 API 请求封装。开发版、体验版和正式版均通过集中配置选择 HTTPS API。
+import { API_BASE_URL, API_ENVIRONMENT, API_ENVIRONMENTS } from '@/common/runtimeConfig.js'
+
+export const API_BASES = API_ENVIRONMENTS
+export const API_PROFILE = API_ENVIRONMENT
+export const BASE_URL = API_BASE_URL
+export const API_ORIGIN = BASE_URL.replace(/\/api\/?$/, '')
 const TOKEN_KEY = 'birdora_token'
 let memoryToken = ''
+
+function createNetworkError(err, fallback) {
+  const detail = err && err.errMsg ? err.errMsg : ''
+  const domainBlocked = /url not in domain list/i.test(detail)
+  let message = fallback || '网络错误'
+  if (domainBlocked) {
+    message = '网络服务配置异常，请检查小程序合法域名配置'
+  } else if (detail) {
+    message = detail
+  }
+  const error = new Error(message)
+  error.networkError = true
+  error.domainBlocked = domainBlocked
+  error.detail = detail
+  return error
+}
 
 export function getToken() {
   if (memoryToken) return memoryToken
@@ -67,13 +85,7 @@ export function request(options) {
         }
       },
       fail(err) {
-        const detail = err && err.errMsg ? err.errMsg : ''
-        const domainBlocked = /url not in domain list/i.test(detail)
-        const error = new Error(domainBlocked ? '网络服务配置异常，请稍后重试' : (detail || '网络错误'))
-        error.networkError = true
-        error.domainBlocked = domainBlocked
-        error.detail = detail
-        reject(error)
+        reject(createNetworkError(err, '网络错误'))
       }
     })
   })
@@ -81,6 +93,7 @@ export function request(options) {
 
 export function toApiUrl(path) {
   if (!path || /^https?:\/\//i.test(path) || path.startsWith('wxfile://')) return path
+  if (path.startsWith('/api/')) return API_ORIGIN + path
   return BASE_URL + (path.startsWith('/') ? path : `/${path}`)
 }
 
@@ -111,7 +124,7 @@ export function uploadFile(url, filePath, formData = {}) {
           reject(new Error((body && body.message) || '图片上传失败'))
         }
       },
-      fail(err) { reject(new Error(err.errMsg || '图片上传失败')) }
+      fail(err) { reject(createNetworkError(err, '图片上传失败')) }
     })
   })
 }
