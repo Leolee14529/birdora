@@ -41,7 +41,7 @@ test('profile visual system uses grouped editorial hierarchy and one icon family
 	assert.doesNotMatch(source, /profile-(?:person|achievement|records|review|settings)\.png|ui-arrow\.png/)
 	assert.doesNotMatch(summary, /🐦|avatar-emoji/)
 	assert.match(summary, /profile-avatar\.webp/)
-	assert.match(summary, /@error="useFallbackAvatar"/)
+	assert.match(summary, /<PrivateMediaImage[\s\S]+:src="safeUser\.avatarUrl"/)
 	assert.match(summary, /MY BIRDORA/)
 	assert.match(summary, /仅自己可见/)
 	assert.match(summary, /\.profile-card__body\s*\{[^}]*min-width:\s*0/s)

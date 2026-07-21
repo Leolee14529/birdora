@@ -1,7 +1,13 @@
 <template>
 	<view class="user-summary">
 		<view class="avatar-wrap">
-			<image class="avatar" :src="profile.avatar" mode="aspectFill" />
+			<PrivateMediaImage
+				class="avatar"
+				:src="profile.avatar"
+				fallback="/static/birdora/profile-avatar.webp"
+				mode="aspectFill"
+				aria-label="当前账号头像"
+			/>
 			<view class="camera-button" @click="$emit('camera')">
 				<image class="camera-icon" :src="profile.camera" mode="aspectFit" />
 			</view>
@@ -19,8 +25,11 @@
 </template>
 
 <script>
+import PrivateMediaImage from '@/components/common/PrivateMediaImage.vue'
+
 export default {
 	name: 'UserSummary',
+	components: { PrivateMediaImage },
 	props: {
 		profile: { type: Object, default: () => ({}) }
 	},

@@ -9,12 +9,12 @@
 		</view>
 		<view class="profile-card__main">
 			<view class="profile-card__avatar">
-				<image
+				<PrivateMediaImage
 					class="profile-card__avatar-img"
-					:src="avatarSrc"
+					:src="safeUser.avatarUrl"
+					fallback="/static/birdora/profile-avatar.webp"
 					mode="aspectFill"
 					aria-label="用户头像"
-					@error="useFallbackAvatar"
 				/>
 			</view>
 			<view class="profile-card__body">
@@ -31,17 +31,15 @@
 </template>
 
 <script>
+import PrivateMediaImage from '@/components/common/PrivateMediaImage.vue'
+
 export default {
 	name: 'ProfileSummaryCard',
+	components: { PrivateMediaImage },
 	props: {
 		user: {
 			type: Object,
 			default: () => ({})
-		}
-	},
-	data() {
-		return {
-			avatarFailed: false
 		}
 	},
 	computed: {
@@ -50,27 +48,12 @@ export default {
 				? this.user
 				: {}
 		},
-		avatarSrc() {
-			return !this.avatarFailed && this.safeUser.avatarUrl
-				? this.safeUser.avatarUrl
-				: '/static/birdora/profile-avatar.webp'
-		},
 		// 后端暂无称号字段，按等级前端粗分一档（接口加字段后改这里即可）
 		rankText() {
 			const lv = Number(this.safeUser.level) || 1
 			if (lv >= 6) return '观鸟达人'
 			if (lv >= 3) return '观鸟能手'
 			return '观鸟新人'
-		}
-	},
-	watch: {
-		user() {
-			this.avatarFailed = false
-		}
-	},
-	methods: {
-		useFallbackAvatar() {
-			this.avatarFailed = true
 		}
 	}
 }

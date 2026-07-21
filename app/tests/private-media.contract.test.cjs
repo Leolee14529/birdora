@@ -28,22 +28,28 @@ test('private diary photos download with the current JWT before image rendering'
 	assert.match(component, /clearPrivateMediaCache\(\)/)
 })
 
-test('diary and review surfaces never place protected API URLs directly in native image elements', () => {
+test('all private media surfaces authenticate before rendering', () => {
 	const group = read('components/diary/DiaryGroup.vue')
 	const diaryDetail = read('subpackages/diary/detail.vue')
 	const reviewCard = read('components/assets/ReviewRecordCard.vue')
 	const reviewDetail = read('subpackages/assets/review/detail.vue')
+	const profileCard = read('components/profile/ProfileSummaryCard.vue')
+	const userSummary = read('components/profile/UserSummary.vue')
 
 	assert.match(group, /<PrivateMediaImage[^>]+:src="(?:item\.)?record\.image"/)
 	assert.match(diaryDetail, /<PrivateMediaImage[^>]+:src="entry\.image"/)
 	assert.match(reviewCard, /<PrivateMediaImage[\s\S]+:src="record\.image"/)
 	assert.match(reviewDetail, /<PrivateMediaImage[\s\S]+:src="record\.image"/)
+	assert.match(profileCard, /<PrivateMediaImage[\s\S]+:src="safeUser\.avatarUrl"/)
+	assert.match(userSummary, /<PrivateMediaImage[\s\S]+:src="profile\.avatar"/)
 	assert.match(reviewCard, /fallback="\/subpackages\/assets\/static\/birdora\/review\/review-thumb-1\.jpg"/)
 	assert.match(reviewDetail, /:fallback="reviewFallback"/)
 	assert.doesNotMatch(group, /<image[^>]+:src="record\.image"/)
 	assert.doesNotMatch(diaryDetail, /<image[^>]+:src="entry\.image"/)
 	assert.doesNotMatch(reviewCard, /<image[^>]+:src="record\.image"/)
 	assert.doesNotMatch(reviewDetail, /<image[^>]+:src="record\.image"/)
+	assert.doesNotMatch(profileCard, /<image[^>]+:src="(?:avatarSrc|safeUser\.avatarUrl)"/)
+	assert.doesNotMatch(userSummary, /<image[^>]+:src="profile\.avatar"/)
 })
 
 test('no Vue template embeds a protected media endpoint in a native image', () => {
