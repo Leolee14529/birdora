@@ -19,9 +19,9 @@ npm run worker:recognition
 
 观鸟小程序 Birdora 的后端 API（Express 5 + Prisma 6 + PostgreSQL + MinIO + JWT）。
 
-## 当前状态（2026-06-14）
+## 当前状态（v1.1.1，2026-07-21）
 
-第 1 期竖切完成：鸟种字典、账密 + 微信登录、用户资料、观测/复盘 CRUD、媒体上传预签名。E2E 测试 15 绿。鸟种字典已导入 1386 种。
+第 1 期竖切完成：鸟种字典、账密 + 微信登录、用户资料、观测/复盘 CRUD、媒体上传预签名。v1.1.1 将微信 code2Session 拆为独立网关，并补齐超时、限流、生产配置校验和 JWT 回验。鸟种字典已导入 1386 种。
 
 ## 本地开发
 
@@ -85,7 +85,7 @@ WX_APPID="wx4a30249137bfa8dc"
 WX_APPSECRET="不要提交到 GitHub 的真实密钥"
 ```
 
-接口自检方法：`POST /api/auth/wx-login` 传空 JSON 时，应返回“缺少 code”；如果返回“微信登录未配置（缺少 appid/appsecret）”，说明当前后端进程没有读到 `WX_APPID` / `WX_APPSECRET`，需要检查 `.env` 并重启服务。
+接口自检方法：`POST /api/auth/wx-login` 传空 JSON 时应返回“缺少 code”。真实登录使用小程序 `wx.login` 生成的一次性 code，成功数据保持为 `{ token, user }`；再将 token 放入 `Authorization: Bearer <token>` 请求 `GET /api/auth/me` 验证登录态。服务端不会将微信上游错误详情或 AppSecret 返回给客户端。
 
 ### 5. 跑测试
 
@@ -98,6 +98,8 @@ npm test
 - 这台电脑不要直接 SSH 线上服务器；线上部署和环境变量修改由另一台 Mac 完成。
 - 微信公众平台需配置 `https://api.birdai-glasses.com` 为 request 合法域名；如小程序直接使用上传/下载接口，也配置 uploadFile/downloadFile 合法域名。
 - 线上服务器 `.env` 至少需要配置 `WX_APPID`、`WX_APPSECRET`、`DATABASE_URL`、`JWT_SECRET`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`。
+- 生产启动会拒绝缺失或占位的 `DATABASE_URL`、`JWT_SECRET`、`WX_APPID`、`WX_APPSECRET`；`JWT_SECRET` 需使用至少 32 字符的随机值。
+- Nginx 反向代理时建议设置 `TRUST_PROXY=loopback`（生产默认值），并传递 `X-Forwarded-For`，以便 `/api/auth/wx-login` 的客户端限流正确生效。可用 `WX_CODE_TIMEOUT_MS`、`AUTH_RATE_LIMIT_WINDOW_MS`、`AUTH_RATE_LIMIT_MAX` 调整超时和限流。
 - 线上 `MINIO_ENDPOINT` 建议使用服务器内网地址或本机地址；小程序侧不要暴露 MinIO 内网地址，媒体访问优先走后端 `/api/media/public/:publicId`。
 - 修改线上 `.env` 后重启 `birdora-api`。如果使用 systemd，可参考 `deploy/birdora-api.service`；如果使用 PM2，可参考 `deploy/ecosystem.config.cjs`。
 
@@ -132,7 +134,8 @@ src/
   server.js           启动入口
   config/             读 .env
   db/                 prisma.js / minio.js 客户端
-  middlewares/        auth.js(JWT) / error.js(统一错误)
+  integrations/       第三方网关（如 WeChat code2Session）
+  middlewares/        auth.js(JWT) / error.js(统一错误) / rateLimit.js
   modules/<模块>/     *.routes.js / *.controller.js / *.service.js
   utils/              appError.js / password.js / jwt.js
 prisma/

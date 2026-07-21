@@ -13,6 +13,7 @@ import config from './config/index.js'
 export function createApp() {
   const app = express()
 
+  if (config.trustProxy) app.set('trust proxy', config.trustProxy)
   app.use(cors())
   app.use(express.json())
 
@@ -29,7 +30,7 @@ export function createApp() {
 
   // 健康检查
   app.get('/api/health', (req, res) => {
-    res.json({ code: 0, message: 'ok', data: { ts: Date.now() } })
+    res.json({ code: 0, message: 'ok', data: { ts: Date.now(), version: config.appVersion } })
   })
   app.get('/api/capabilities', (req, res) => {
     res.json({ code: 0, message: 'ok', data: { aiRecognition: config.ai.enabled } })

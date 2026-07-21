@@ -1,6 +1,8 @@
 import { createApp } from './app.js'
-import config from './config/index.js'
+import config, { assertProductionConfig } from './config/index.js'
 import { ensureBucket } from './db/minio.js'
+
+assertProductionConfig()
 
 const app = createApp()
 
