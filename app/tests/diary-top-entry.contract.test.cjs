@@ -17,6 +17,7 @@ test('diary keeps one clear private writing entry above the record feed', () => 
 	assert.match(entry, />从照片识鸟</)
 	assert.match(entry, /@click="\$emit\('create'\)"/)
 	assert.match(entry, /@click="\$emit\('recognize'\)"/)
+	assert.match(page, /点击上方“写日记”，或识别一只鸟并确认结果/)
 })
 
 test('diary writing actions use owned icons and accessible mobile targets', () => {

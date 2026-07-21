@@ -36,7 +36,7 @@
 			</view>
 			<view v-else-if="!groups.length" class="state-card glass-card">
 				<text class="state-card__title">还没有日记</text>
-				<text class="state-card__desc">先识别一只鸟，确认结果后会自动写入这里。</text>
+				<text class="state-card__desc">点击上方“写日记”，或识别一只鸟并确认结果。</text>
 			</view>
 			<DiaryGroup v-for="group in groups" :key="group.title" :group="group" @select="openDetail" />
 			<button v-if="hasMore" class="diary-load-more glass-pill" :loading="loadingMore" :disabled="loadingMore" @click="loadMore">
