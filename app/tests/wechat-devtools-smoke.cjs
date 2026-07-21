@@ -14,6 +14,16 @@ if (!automatorRoot || !cliPath || !projectPath || !outputDir) {
 
 const automator = require(path.join(automatorRoot, 'node_modules', 'miniprogram-automator'))
 
+async function waitForPath(miniProgram, expectedPath, timeout = 4000) {
+	const deadline = Date.now() + timeout
+	let current = await miniProgram.currentPage()
+	while (current.path !== expectedPath && Date.now() < deadline) {
+		await new Promise((resolve) => setTimeout(resolve, 200))
+		current = await miniProgram.currentPage()
+	}
+	return current
+}
+
 const routes = [
 	{
 		name: 'home',
@@ -40,6 +50,25 @@ const routes = [
 		name: 'diary-guest',
 		path: '/pages/diary/index',
 		selectors: ['.diary-page', '.login-card', '.bottom-nav']
+	},
+	{
+		name: 'profile-guest',
+		path: '/pages/profile/index',
+		selectors: ['.profile-page', '.profile-card', '.profile-sections', '.bottom-nav'],
+		async action(page, miniProgram) {
+			const rows = await page.$$('.profile-menu__row')
+			const activeItem = await page.$('.bottom-nav__item--active')
+			const activeText = activeItem ? await activeItem.text() : ''
+			if (rows.length !== 5) return { ok: false, detail: `menu rows: ${rows.length}` }
+			await rows[3].tap()
+			const target = await waitForPath(miniProgram, 'subpackages/profile/info/index')
+			const ok = target.path === 'subpackages/profile/info/index' && activeText.includes('我的')
+			if (target.path === 'subpackages/profile/info/index') {
+				await miniProgram.navigateBack()
+				await new Promise((resolve) => setTimeout(resolve, 800))
+			}
+			return { ok, detail: `${activeText} -> ${target.path}` }
+		}
 	},
 	{
 		name: 'recognition',

@@ -1,11 +1,31 @@
 <template>
-	<view class="profile-menu glass-card">
-		<view v-for="item in menu" :key="item.label" class="profile-menu__row" hover-class="profile-menu__row--pressed" :hover-stay-time="80" @click="$emit('select', item)">
-			<view class="profile-menu__chip">
-				<image class="profile-menu__icon" :src="item.icon" mode="aspectFit" />
+	<view class="profile-sections">
+		<view v-for="section in sections" :key="section.title" class="profile-section">
+			<view class="profile-section__heading">
+				<text class="profile-section__kicker">{{ section.kicker }}</text>
+				<text class="profile-section__title">{{ section.title }}</text>
 			</view>
-			<text class="profile-menu__label">{{ item.label }}</text>
-			<image class="profile-menu__arrow" src="/static/birdora/ui-arrow.png" mode="aspectFit" />
+			<view class="profile-menu glass-card">
+				<view
+					v-for="item in section.items"
+					:key="item.label"
+					class="profile-menu__row"
+					hover-class="profile-menu__row--pressed"
+					:hover-stay-time="80"
+					role="button"
+					:aria-label="'打开' + item.label"
+					@click="$emit('select', item)"
+				>
+					<view class="profile-menu__chip">
+						<image class="profile-menu__icon" :src="item.icon" mode="aspectFit" aria-hidden="true" />
+					</view>
+					<view class="profile-menu__copy">
+						<text class="profile-menu__label">{{ item.label }}</text>
+						<text class="profile-menu__hint">{{ item.hint }}</text>
+					</view>
+					<image class="profile-menu__arrow" src="/static/birdora/profile/caret-right.svg" mode="aspectFit" aria-hidden="true" />
+				</view>
+			</view>
 		</view>
 	</view>
 </template>
@@ -14,24 +34,49 @@
 export default {
 	name: 'ProfileMenu',
 	props: {
-		menu: { type: Array, default: () => [] }
+		sections: { type: Array, default: () => [] }
 	},
 	emits: ['select']
 }
 </script>
 
 <style scoped>
+.profile-section {
+	margin-top: 30rpx;
+}
+
+.profile-section__heading {
+	display: flex;
+	min-height: 58rpx;
+	padding: 0 4rpx 14rpx;
+	justify-content: flex-end;
+	flex-direction: column;
+}
+
+.profile-section__kicker {
+	color: #5f8876;
+	font-size: 17rpx;
+	font-weight: 800;
+	letter-spacing: 3rpx;
+}
+
+.profile-section__title {
+	margin-top: 4rpx;
+	color: #17352a;
+	font-size: 30rpx;
+	font-weight: 800;
+}
+
 .profile-menu {
 	overflow: hidden;
-	padding: 6rpx 0;
 }
 
 .profile-menu__row {
 	display: flex;
-	height: 112rpx;
-	margin: 0 30rpx;
+	min-height: 96rpx;
+	margin: 0 26rpx;
 	align-items: center;
-	border-bottom: 1rpx solid rgba(17, 26, 22, 0.06);
+	border-bottom: 1rpx solid rgba(23, 53, 42, 0.08);
 }
 
 .profile-menu__row:last-child {
@@ -39,37 +84,54 @@ export default {
 }
 
 .profile-menu__row--pressed {
-	background: rgba(47, 107, 81, 0.06);
+	background: rgba(49, 94, 77, 0.07);
 }
 
 .profile-menu__chip {
 	display: flex;
-	width: 64rpx;
-	height: 64rpx;
+	width: 58rpx;
+	height: 58rpx;
 	flex-shrink: 0;
 	align-items: center;
 	justify-content: center;
-	border-radius: 18rpx;
-	background: rgba(47, 107, 81, 0.1);
+	border-radius: 16rpx;
+	background: rgba(49, 94, 77, 0.08);
 }
 
 .profile-menu__icon {
-	width: 38rpx;
-	height: 38rpx;
+	width: 34rpx;
+	height: 34rpx;
+}
+
+.profile-menu__copy {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	padding: 0 20rpx;
+	flex-direction: column;
 }
 
 .profile-menu__label {
-	flex: 1;
-	padding-left: 24rpx;
-	font-size: 31rpx;
-	font-weight: 500;
-	color: #1d2a24;
+	color: #17352a;
+	font-size: 27rpx;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.profile-menu__hint {
+	margin-top: 5rpx;
+	overflow: hidden;
+	color: #71827a;
+	font-size: 20rpx;
+	line-height: 1.2;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .profile-menu__arrow {
-	width: 24rpx;
-	height: 36rpx;
+	width: 20rpx;
+	height: 28rpx;
 	flex-shrink: 0;
-	opacity: 0.4;
+	opacity: 0.68;
 }
 </style>
