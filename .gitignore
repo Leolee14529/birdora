@@ -9,6 +9,7 @@ uploads/
 data/
 *.log
 *.log.*
+.tmp/
 .demo_log.txt
 .DS_Store
 
