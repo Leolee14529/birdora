@@ -123,6 +123,8 @@ Birdora 小程序承接网站的品牌视觉和内容层级，但不照搬网站
 7. HBuilderX 编译成功，微信开发者工具四个目标路由无 runtime exception。
 8. 生产健康、能力、鸟种接口可用；未认证观测接口返回 401。
 9. 上传前 AppID 与目标小程序一致，保留上一版本源码和可执行回滚路径。
+10. 真实 `wx.login` 能依次通过生产 `/auth/wx-login`、`/auth/me` 和私人 `/observations`。
+11. 开发版上传后再次通过健康检查和真实业务冒烟，才允许提交正式审核。
 
 ## 9. 本次交付验证记录
 
@@ -131,7 +133,10 @@ Birdora 小程序承接网站的品牌视觉和内容层级，但不照搬网站
 - HBuilderX 5.07：微信小程序编译成功；
 - 微信开发者工具 Stable `2.01.2510290` / WeChatLib `3.15.3`：首页、百科、访客日记、识别页逐路由通过，关键选择器存在，0 exception；
 - 百科 GUI 搜索“翠鸟”：返回“斑头大翠鸟”；
-- 生产只读冒烟：`/health`、`/capabilities`、`/species/hot`、`/species?keyword=翠鸟` 返回 200；未认证 `/observations` 返回 401。
+- 生产只读冒烟（故障前）：`/health`、`/capabilities`、`/species/hot`、`/species?keyword=翠鸟` 返回 200；未认证 `/observations` 返回 401；
+- 微信官方 `code2Session` 使用本地凭据完成过一次成功换码，凭据值没有写入日志或仓库；
+- 生产真实登录未通过：`/auth/wx-login` 首次返回失败，随后生产域名和源站 `39.106.221.224:443` 均连续超时，SSH 直连和既有代理别名也停在 banner 阶段；因此没有继续上传 `1.2.0`，也没有宣称线上完成；
+- 旧版回滚验证：提交 `3a38801` 的小程序测试 2/2、服务端测试 29/29、HBuilderX 编译均通过。
 
 GUI 自动化报告保存在仓库本地忽略目录 `.tmp/gui-check/20260721-final/`，不提交截图和临时依赖。
 
@@ -147,6 +152,15 @@ GUI 自动化报告保存在仓库本地忽略目录 `.tmp/gui-check/20260721-fi
 
 小程序回滚不涉及数据库。若开发版 `1.2.0` 有问题，使用保留的上一版本 worktree 重新编译并上传回滚版本；正式版回退需要在微信公众平台选择通过审核的稳定版本或重新提交回滚构建。
 
+本次生产操作前保留：
+
+- Git bundle：`C:\Users\Administrator\Documents\逸轩_开发\backups\birdora\20260721-pre-1.2.0\birdora-pre-1.2.0.bundle`；
+- 可执行回滚 worktree：`F:\CodexTemp\birdora-rollback-1.1.1-20260721`，固定到 `3a38801`；
+- 已检查的回滚编译命令：`F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\CodexTemp\birdora-rollback-1.1.1-20260721\app --compile true --continue-on-error false`；
+- 已核对语法的开发版回滚上传命令：`F:\Desktop\微信web开发者工具\cli.bat upload --project F:\CodexTemp\birdora-rollback-1.1.1-20260721\app\unpackage\dist\dev\mp-weixin -v 1.2.1 -d "回滚到稳定提交 3a38801"`。该命令只在 `1.2.0` 已上传且冒烟失败时执行。
+
+当前部署状态：`1.2.0` 尚未上传。恢复生产 API 与 SSH 后，必须先重跑真实登录，再执行上传和开发版冒烟。
+
 ## 11. 后续事项
 
 | 事项 | 负责人 | 前置条件 |
@@ -156,5 +170,6 @@ GUI 自动化报告保存在仓库本地忽略目录 `.tmp/gui-check/20260721-fi
 | 相册选择、上传、AI 推理全链路真机验收 | AI/测试负责人 | 真机权限、模型服务稳定、测试鸟图 |
 | 正式版提交微信审核并发布 | 小程序管理员 | 管理员权限、隐私指引与类目审核确认 |
 | 清理历史 Post/Favorite/Message 表 | 数据负责人 | 生产数据副本迁移验证和正式变更审批 |
+| 恢复 `39.106.221.224` 的 HTTPS 与 SSH 可用性 | 服务器/云平台管理员 | 阿里云控制台或其他带外管理权限；修复前不得上传新开发版 |
 
 正式审核前还必须把 `app/common/legalDocs.js` 中的占位联系邮箱替换为运营方确认的真实个人信息保护联系方式；该业务信息不能由开发者猜测。
