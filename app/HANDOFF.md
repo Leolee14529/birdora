@@ -6,15 +6,17 @@
 
 前端小程序：
 
-- G:/birdora-app/
+- `C:/Users/Administrator/Documents/逸轩_开发/miniprogram/birdora/app/`
 
 后端服务：
 
-- G:/birdora-server/
+- `C:/Users/Administrator/Documents/逸轩_开发/miniprogram/birdora/server/`
 
 接口域名：
 
 - https://api.birdai-glasses.com
+
+> 路径提示：本文后续出现的 `G:/birdora-app`、`G:/birdora-server`、`G:/HBuilderX` 和旧用户目录均为 2026-06 的历史环境记录，不是当前电脑可执行路径。当前 HBuilderX 位于 `F:/Desktop/HBuilderX/`，所有实际命令以本节和总开发文档为准。
 
 ## 2. 项目技术栈
 
@@ -195,7 +197,7 @@ G:/birdora-app/HANDOFF.md
 
 这样新对话可以无缝接手，不需要重新解释几十轮历史。
 
-## 13. 当前本机环境与编译方式
+## 13. 历史本机环境与编译方式（不可直接执行）
 
 2026-06-21 已确认本机开发环境：
 
