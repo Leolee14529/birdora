@@ -2,7 +2,7 @@
 	"id": "birdora-app",
 	"name": "birdora-app",
 	"displayName": "Birdora",
-	"version": "1.1.1",
+	"version": "1.2.0",
 	"description": "Birdora 智能观鸟应用",
 	"private": true,
 	"scripts": {

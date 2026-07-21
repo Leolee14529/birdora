@@ -2,8 +2,8 @@
 	"name": "birdora-app",
 	"appid": "",
 	"description": "Birdora 智能观鸟应用",
-	"versionName": "1.1.1",
-	"versionCode": "111",
+	"versionName": "1.2.0",
+	"versionCode": "120",
 	"transformPx": false,
 	"vueVersion": "3",
 	"app-plus": {

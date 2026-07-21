@@ -74,9 +74,6 @@ API 统一前缀：`/api`
 - `POST /api/recognitions/:id/confirm`
 - `POST /api/recognitions/:id/retry`
 
-## 推荐流预留
+## 产品边界
 
-- `GET /api/posts/recommend?page=1&size=20`
-- `GET /api/posts/:id`
-
-推荐流前端应通过 mapper 转换为视图模型，不直接绑定后端原始字段。
+当前小程序不注册帖子、推荐流、关注、点赞、评论、私信或公开发布接口。鸟种百科是公开只读数据；观测记录作为私人日记，必须鉴权并按用户隔离。

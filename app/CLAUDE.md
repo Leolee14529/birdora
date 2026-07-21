@@ -1,6 +1,6 @@
 # Birdora 项目规则
 
-智能观鸟微信小程序（uni-app Vue 3），前端学习项目。当前阶段只做前端，后端和数据库后面再接。
+智能观鸟微信小程序（uni-app Vue 3）及已接入的 Birdora Node API。当前产品定位是鸟种百科、AI 识鸟和私人观鸟日记，禁止公开社交能力。总产品边界见 `../docs/MINIPROGRAM_PRODUCT_SCOPE.md`。
 
 ## 多会话并行规则
 
@@ -20,7 +20,7 @@
 - 不使用 Vuex/Pinia。页面状态用 data()，跨页持久化用 uni.setStorageSync / uni.getStorageSync。
 - **永远不要改 `unpackage/` 下的任何文件**（编译产物，会被覆盖）。
 - 组件化约定：页面只做组装，UI 区块拆成 `components/<模块>/` 下的组件，不要把组件逻辑塞回页面文件。
-- Mock 数据统一放 `common/` 下的 js 模块（参考 `common/reviewAssets.js` 的写法），不要散在页面 data() 里。新写功能的数据层都走这个模式，以后接后端只换这一层。
+- 数据适配统一放 `common/` 下的 js 模块（参考 `common/species.js`、`common/diary.js`），不要散在页面 data() 里。组件不得直接请求后端。
 
 ## 设计规范
 
@@ -45,14 +45,16 @@ F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\Desktop\birdora-app -
 
 ## 关键路径
 
-- 路由与分包：`pages.json`（主包 5 页 + 5 个分包：auth/social/assets/map/device）
+- 路由与分包：`pages.json`（核心任务：首页、识别、百科、私人日记、我的）
 - 全局样式与公共类：`App.vue`
 - Mock 数据层：`common/reviewAssets.js`（复盘，含本地存储闭环）、`common/migrationMap.js`（迁徙地图）
 - 交接文档：`HANDOFF.md`（历史背景），变更记录直接看 git log
 
 ## 当前待办（前端范围）
 
-1. 把散在页面里的硬编码数据（消息、设备、鸟种）抽到 `common/` mock 模块
-2. 个人中心 6 个 disabled 菜单逐个实现成真页面
-3. 发布页完整闭环：选图/预览/删除/发布写入本地存储并在记录列表显示
+1. 为鸟种目录补充经过授权且能按物种 ID 可靠映射的图片
+2. 在测试账号和真机上验证日记新增/编辑/删除完整链路
+3. 在真机验证相册选择、上传、AI 推理和确认写入日记
 4. 迁徙地图换成小程序原生 `<map>` 组件
+
+禁止待办：推荐流、公开发布、关注、点赞、评论、私信或社交消息中心。

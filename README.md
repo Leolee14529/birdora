@@ -1,6 +1,8 @@
 # Birdora
 
-Birdora 是一个面向观鸟记录、AI 识鸟和社区分享的小程序项目。本仓库采用 monorepo 方式管理前端和后端，目标是让代码更适合团队协作、AI 协作、组件复用和长期维护。
+Birdora 是一个面向鸟种百科、AI 识鸟和私人观鸟日记的小程序项目。本仓库采用 monorepo 方式管理前端和后端。小程序明确不提供公开动态、关注、点赞、评论、私信或其他社交能力。
+
+产品边界、网站 UI 迁移规则、路由、接口、验收和发布回滚统一记录在 [小程序总开发文档](docs/MINIPROGRAM_PRODUCT_SCOPE.md)。
 
 ## 目录结构
 
@@ -17,12 +19,12 @@ scripts/   上传前检查脚本
 1. 使用 HBuilderX 打开 `app/`。
 2. 确认 `server` 本地后端已启动，健康检查地址为 `http://127.0.0.1:3000/api/health`。
 3. 运行到微信开发者工具。
-4. 本地模拟器调试时，关闭微信开发者工具的“校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书”。
-5. 人工检查：首页、推荐入口、底部导航、发布按钮、AI 识鸟入口。
+4. 开发、体验、正式环境均通过 `app/common/apiEnvironments.json` 使用 HTTPS API。
+5. 人工检查：首页、鸟类百科、AI 识鸟、私人日记和我的。
 
 当前前端暂未接入 GitHub Actions 自动构建，因为小程序编译依赖本机 HBuilderX 和微信开发者工具环境。
 
-前端请求地址在 `app/common/request.js` 中集中配置。当前开发默认使用 `http://127.0.0.1:3000/api`；发布线上包前需切回 `production`，对应 `https://api.birdai-glasses.com/api`。真机调试不能使用 `127.0.0.1`，需要改为电脑局域网 IP，或直接使用线上 HTTPS 域名。
+前端请求地址由 `app/common/apiEnvironments.json` 和 `app/common/runtimeConfig.js` 集中配置，当前三个微信发布渠道都使用 `https://api.birdai-glasses.com/api`。
 
 ## 后端本地启动
 

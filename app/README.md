@@ -1,6 +1,6 @@
 # Birdora 智能观鸟小程序
 
-面向鸟类爱好者的微信小程序：观鸟设备（智能眼镜）配对、观测记录发布、复盘管理、迁徙地图。
+面向鸟类爱好者的私人观鸟工具：服务器鸟种百科、AI 识鸟、观鸟日记、复盘和设备辅助能力。没有公开动态、推荐流、消息互动或社交发布。
 
 - 技术栈：uni-app（Vue 3）+ HBuilderX 编译 + 微信小程序
 - 当前阶段：小程序与 Birdora Node API 混合运行，登录、用户、观测、媒体等模块已接后端
@@ -21,15 +21,17 @@ F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\Desktop\birdora-app -
 ## 目录结构
 
 ```
-pages/              主包页面（5 个）
+pages/              主包页面
   auth/welcome      欢迎/登录入口
-  home/index        首页：热门鸟种、迁徙地图、今日行动、复盘入口
+  home/index        首页：识别任务流、鸟类百科、日记入口
+  diary/index       私人观鸟日记
   device/index      设备列表
-  messages/index    消息中心
   profile/index     个人中心
-subpackages/        分包（5 个）
+subpackages/        分包
   auth/             登录 + 注册流程（邮箱/密码/生日）
-  social/           发布观测笔记、观测记录列表
+  species/          服务器鸟种百科列表与详情
+  recognition/      相册图片 AI 识鸟
+  diary/            私人日记详情、编辑和删除
   assets/           复盘管理列表与详情（确认/归档，本地存储闭环）
   device/           设备配对流程（未配对/配对中/已连接）
   map/              迁徙地图概览
@@ -43,7 +45,9 @@ static/             图片等静态资源
 当前数据分两类：
 
 - **线上 API**：`common/request.js` 统一处理 JWT、错误和上传；`common/auth.js` 负责 `wx.login → code2Session → JWT → /auth/me` 闭环。
-- **本地存储/Mock**：暂未迁移的复盘、迁徙地图等模块继续使用 `common/` 内数据层。
+- **本地存储/Mock**：暂未迁移的复盘、迁徙地图等非核心模块继续使用 `common/` 内数据层。
+
+完整产品边界与交付说明见 `../docs/MINIPROGRAM_PRODUCT_SCOPE.md`。
 
 ## API 环境与微信登录
 
