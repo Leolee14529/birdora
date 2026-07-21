@@ -1,200 +1,320 @@
-# Birdora 小程序总开发文档
+# Birdora 小程序总开发与交付文档
 
-更新时间：2026-07-22
-当前交付版本：小程序 `1.2.0`
-产品定位：私人观鸟工具，不是社交平台
+更新时间：2026-07-22（Asia/Shanghai）
 
-## 1. 产品目标
+源码候选版本：小程序 `1.2.0`、服务端 `1.1.1`
 
-Birdora 小程序承接网站的品牌视觉和内容层级，但不照搬网站框架、DOM、路由或桌面交互。小程序的主任务链固定为：
+功能冻结基线：`cc1d3c8`
+
+工作分支：`codex/wechat-login-delivery-20260721`
+
+产品定位：私人观鸟工具，不是社区或社交平台
+
+## 1. 当前结论
+
+本地源码、前端合约测试、后端单元/安全测试、HBuilderX 构建和微信开发者工具 CLI 预览已经通过；Dock、“我的”、私人日记、手写日记和私有媒体链路已经进入已提交代码。
+
+完整“端到端实际交付”尚未达到。小程序 `1.2.0` 未上传，集成后的服务端未部署，真实微信登录、登录态日记/图片/识鸟业务冒烟、生产数据副本兼容验证以及真实 PostgreSQL + MinIO 故障验证均未完成。用户已明确把微信登录和 SSH 操作延期到另一台可登录服务器的电脑，因此本文件不得把源码完成写成线上完成。
+
+## 2. 权威开发路径与环境
+
+| 项目 | 权威值 |
+| --- | --- |
+| Git 仓库 | `C:\Users\Administrator\Documents\逸轩_开发\miniprogram\birdora` |
+| 小程序源码 | `C:\Users\Administrator\Documents\逸轩_开发\miniprogram\birdora\app` |
+| 服务端源码 | `C:\Users\Administrator\Documents\逸轩_开发\miniprogram\birdora\server` |
+| 微信开发者工具导入目录 | `C:\Users\Administrator\Documents\逸轩_开发\miniprogram\birdora\app\unpackage\dist\dev\mp-weixin` |
+| HBuilderX CLI | `F:\Desktop\HBuilderX\cli.exe`，实测 `5.07.2026041006` |
+| 微信开发者工具 CLI | `F:\Desktop\微信web开发者工具\cli.bat` |
+| Node / npm | `v25.2.1` / `11.6.2` |
+| 小程序 AppID | `wx4a30249137bfa8dc` |
+| 后端冻结 worktree | `F:\CodexTemp\birdora-nonlogin-backend-20260722`，`db851fdb...` |
+| 稳定回滚 worktree | `F:\CodexTemp\birdora-rollback-1.1.1-20260721`，`3a38801` |
+
+`app/HANDOFF.md` 中如出现 `G:/birdora-app`、`G:/birdora-server` 或 `G:/HBuilderX`，只能视为历史记录，不能作为本轮命令路径。
+
+## 3. 产品目标与不可突破边界
+
+主任务链固定为：
 
 ```text
-照片识别 → 核对候选鸟种 → 写入私人观鸟日记 → 查看鸟种百科 → 回顾记录
+看见鸟 → 从照片识别 → 核对候选 → 写入私人日记 → 查百科与回顾
 ```
 
-允许的用户内容仅服务于本人观鸟记录，包括照片、标题、鸟种、时间、地点名称和笔记。所有日记接口都要求 JWT，服务端按 `userId` 隔离数据。
+允许的用户生成内容只服务于本人记录：照片、标题、鸟种、日期时间、地点名称和笔记。所有私人业务接口要求 JWT，并由服务端按 `userId` 校验所有权。
 
-## 2. 不可突破的产品边界
+不得提供或重新引入：
 
-小程序不得提供或重新引入：
-
-- 公开动态流、推荐帖子或用户主页广场；
-- 关注、粉丝、点赞、评论、转发、私信；
+- 公开动态、推荐帖子、社区广场或公开个人主页；
+- 关注、粉丝、点赞、评论、转发、私信和社交通知；
 - 面向其他用户的公开发布入口；
-- 以消息中心包装的社交互动通知；
 - 未经事实来源支持的鸟类知识或错配鸟种图片。
 
-可以提供：
+数据库中的历史 `Post`、`Favorite`、`Message` 模型暂时保留以兼容旧库结构，但当前小程序无入口，服务端也未注册相应公开路由。删除历史表属于独立生产迁移，必须在生产数据副本验证后另行处理。
 
-- AI 鸟种识别；
-- 服务器鸟种目录、搜索和分类信息；
-- 仅当前账号可见的观鸟日记；
-- 用户主动填写的日记内容；
-- 复盘、设备、迁徙地图、成就等非社交辅助工具。
+## 4. 可测量验收标准与结果
 
-数据库中历史 `Post`、`Favorite`、`Message` 模型暂时保留，仅用于兼容旧库结构。当前服务端没有注册对应公开路由，当前小程序也没有入口。删除这些表属于生产数据库迁移，必须在生产数据副本上验证并取得数据负责人确认后单独执行。
+| 验收项 | 标准 | 当前结果 |
+| --- | --- | --- |
+| 路径与工作保护 | 只修改权威仓库；保留用户 dirty work、stash 和 bundle | 通过 |
+| 非社交信息架构 | 四个主入口，无社区/消息/公开发布路由 | 通过 |
+| Dock | 近白、较矮、选中态横向矩形、本地图标、保留安全区 | 通过源码、测试和已取得 GUI 证据 |
+| “我的” | 与首页同一视觉系统，4 个私人入口，无社交统计 | 通过源码、测试和访客 GUI |
+| 日记入口 | 登录态顶部同时保留“写日记”和“从照片识鸟” | 通过源码和合约测试；登录态 GUI 未验证 |
+| 私人双列日记 | 图片优先双列节奏，无作者/点赞/评论/分享 | 通过源码和合约测试；有数据 GUI 未验证 |
+| 手写日记 | 最多 9 图，字段完整，媒体原子绑定 Observation | 本地实现与单测通过；线上写入未验证 |
+| 私有媒体 | JWT、owner 校验、服务端解码重编码、不可公开枚举 | 本地实现与安全测试通过；生产仍是旧行为 |
+| 本地测试 | App 与 Server 全量测试均通过 | 通过：App `84/84`；Server `169/169` |
+| 构建与预览 | HBuilderX 编译与官方 CLI preview 成功 | 通过 |
+| GUI 五主流程 | 无 runtime exception，关键路由可达 | 拆分通过；最终整轮被 DevTools 灰屏/超时阻塞 |
+| 生产公开接口 | 健康、能力、百科可用，私人接口匿名拒绝 | 通过匿名只读冒烟 |
+| 生产登录与写业务 | 微信登录、上传、识别、确认、日记增删改查 | 未执行；用户延期 SSH/登录 |
+| 生产部署与回滚 | 同时点备份、隔离验证、切换、真实冒烟 | 未执行 |
 
-## 3. 网站设计到小程序的迁移规则
+因此：本地非登录 UI 和代码验收达到目标；整个端到端生产验收未达到。
 
-### 3.1 迁移的内容
+## 5. 根因与修改范围
 
-- 品牌森林绿、暖金点缀和自然图片；
-- 大标题、编辑式信息层级和留白；
-- 玻璃质感卡片、圆角胶囊和强主操作；
-- “看见—识别—记住”的品牌叙事。
+### 5.1 UI 根因
 
-### 3.2 不迁移的内容
+- 网站视觉若直接复制到小程序，会忽略微信胶囊区、安全区、页面路由和资源限制；旧实现也混用了页面内 Dock 与过高留白。
+- 旧 Dock 内容区过高，选中态接近椭圆，和参考图的紧凑底栏、矩形选中块不一致。
+- “我的”沿用旧彩色图标和不同层级，且入口组织混入了与私人任务无关的语义。
+- 原“探索/发现”承担了记录入口；移除社交后，手写记录入口也随之消失。
 
-- 网站 HTML/CSS/React 组件实现；
-- hover、鼠标瀑布流和桌面导航；
-- 公开内容浏览、作者卡片和互动计数；
-- 依赖浏览器 DOM 的动画或布局。
+### 5.2 数据与安全根因
 
-### 3.3 小程序适配
+- 旧媒体链路允许客户端拿预签名 PUT，服务端不能在落库前可靠限制真实解码格式、像素和内容。
+- 历史媒体读取路径存在公开/可枚举语义，不满足私人日记和本人头像要求。
+- 上传、账号注销、对象存储失败和清理任务之间存在迟到写入、对象引用冲突及误报删除完成的风险。
 
-- uni-app Vue 3 选项式 API；
-- 原生 `view`、`text`、`image`、`scroll-view`、`input`、`textarea`；
-- `rpx` 响应式尺寸和安全区底部导航；
-- 主入口固定为：首页、识别、日记、我的；
-- 相册识别使用 `uni.chooseImage`，不在 V1 申请相机或定位权限。
+### 5.3 已修改范围
 
-### 3.4 底部 Dock 视觉规范
+- 重建四入口自绘 Dock，并统一所有主入口切换逻辑；
+- 细化首页、识鸟、日记和“我的”的森林绿/暖金/玻璃卡片视觉；
+- 将复盘入口归入登录态日记，把“我的”收敛为 4 个私人入口；
+- 新增手写日记页、顶部双入口和双列私人记录流；
+- 增加私有媒体组件和受控本地临时文件加载；
+- 将上传改为鉴权 multipart，经服务端严格解码、限制并重编码；
+- 加固 Observation 原子绑定、识别队列、账号注销、对象清理、并发和超时；
+- 补齐合约、安全、竞态、清理、资源许可及页面体积测试。
 
-- Dock 固定贴底、占满屏宽，背景为接近纯白的 `rgba(255, 255, 252, 0.98)`；
-- 内容区高度为 `76rpx`，底部另外保留系统 `safe-area-inset-bottom`，不得用裁切安全区换取视觉变矮；
-- 四项均使用真实 SVG 图标和中文标签：首页、识鸟、日记、我的；
-- 选中态为 `128rpx × 64rpx` 的浅绿色横向圆角长方形，圆角 `18rpx`；
-- 图标来源、修改范围和 MIT 许可记录在 `docs/THIRD_PARTY_ASSETS.md`；
-- 参考图中的“社区”图标只复用其视觉轮廓并映射为“我的”，不得接入社区路由或社交能力。
+## 6. 网站视觉到小程序的迁移原则
 
-### 3.5 “我的”页视觉规范
+迁移品牌配色、编辑式信息层级、自然图片、卡片质感和“看见—识别—记住”的叙事；不迁移网站框架、DOM、hover、桌面导航和社交语义。
 
-- 顶部使用与日记页一致的 `AppHeader`，不得再用固定大间距模拟导航栏；正文从 `status-bar + 20rpx` 开始；
-- 用户摘要采用首页同源的森林绿、暖金、玻璃卡片和英文 kicker 层级；真实头像优先，无头像时使用仓库内已映射的鸟类照片，禁止使用 emoji 或临时占位符；
-- 明确显示“仅自己可见”，不展示关注、粉丝、点赞、动态、公开主页等社交信息；
-- 功能入口分为“观鸟档案”和“账户”两组，保留观鸟成就、观鸟日记、复盘管理、个人信息、账号与安全五条既有路由；
-- 菜单图标统一采用 Phosphor Regular 的本地 SVG，画布、颜色、容器尺寸和线性视觉一致；右箭头也使用同一图标家族；
-- 菜单行最小高度 `96rpx`，包含明确按压反馈、微信小程序可识别的 `aria-role="button"` 和中文 `aria-label`，底部内容不得被 Dock 或安全区遮挡；长昵称和长 ID 必须单行省略，不能在窄屏横向溢出。
+顶部“写日记”采用日记产品常见的显式快速创建模式，参考了 [Day One 官方创建日记指南](https://dayoneapp.com/guides/getting-started-with-day-one/creating-entries/)；下方信息流按用户指定采用小红书式双列、图片优先和高低卡片节奏，但删除作者、头像、关注、点赞、评论、转发和公开发布。这里的“小红书式”只描述视觉编排，不代表社区功能。
 
-## 4. 信息架构与路由
+参考图中的图标轮廓以本地 SVG 和可审计许可资源重建。当前没有运行图像相似度或像素级基准测试，因此只声明结构、尺寸和视觉语言对齐，不声明经过测量的“像素级 1:1”。
 
-| 用户任务 | 路由 | 数据来源 | 访问控制 |
-|---|---|---|---|
-| 首页 | `pages/home/index` | `/species/hot` + 本地降级内容 | 公开 |
-| 鸟类百科 | `subpackages/species/index` | `GET /species` | 公开 |
-| 鸟种详情 | `subpackages/species/detail` | `GET /species/:id` | 公开 |
-| AI 识鸟 | `subpackages/recognition/index` | 媒体与识别接口 | 访客先登录，登录后提交 |
-| 观鸟日记 | `pages/diary/index` | `GET /observations` | 登录且仅本人 |
-| 日记详情/编辑 | `subpackages/diary/detail` | 观测详情、更新、删除接口 | 登录且仅本人 |
-| 我的 | `pages/profile/index` | 用户资料接口 | 登录后完整使用 |
+## 7. 信息架构、路由与 Dock
 
-已下线并从 `pages.json` 移除：`pages/recommend/*`、`pages/messages/*`、`subpackages/social/*`。对应推荐、消息和公开发布运行时代码已删除。
+`pages.json` 注册 7 个主包页面、18 个分包页面，共 25 页；不存在原生 `tabBar`。
 
-## 5. 前端模块职责
+四个主入口：
 
-- `pages/`、`subpackages/`：页面生命周期、路由参数、加载/错误/空状态和页面组装。
-- `components/`：纯 UI 与事件，不直接请求服务器。
-- `common/species.js`：鸟种列表和详情适配；无可信照片时返回中性品牌占位。
-- `common/diary.js`：观测接口到私人日记视图模型的适配、日期分组、保存和删除。
-- `common/recognition.js`：上传、识别任务、轮询、重试和确认。
-- `common/request.js`：API 环境、JWT、统一响应解包、401 和媒体 URL。
+| 入口 | 路由 | 数据边界 |
+| --- | --- | --- |
+| 首页 | `pages/home/index` | 公开内容 |
+| 识鸟 | `pages/recognition/index` | 访客门禁，登录后上传 |
+| 日记 | `pages/diary/index` | 登录且仅本人 |
+| 我的 | `pages/profile/index` | 访客门禁，登录后本人资料 |
 
-前端保持零第三方运行依赖。`miniprogram-automator` 仅安装在临时验证目录中，不进入小程序包或 `package.json`。
+`subpackages/recognition/index` 仅保留为旧深链兼容壳。四个主入口通过统一辅助函数 `redirectTo`，不是 `switchTab`。
 
-## 6. 服务器契约
+Dock 固定规格：
 
-### 6.1 鸟种百科
+- 背景 `rgba(255,255,252,.98)`；
+- 内容区高 `76rpx`，系统安全区另计；
+- 选中块 `128rpx × 64rpx`，圆角 `18rpx`，为横向长方形；
+- 首页、识鸟、日记、我的各有本地普通态/选中态 SVG；
+- 不提供“社区”入口，其位置和轮廓映射为“我的”。
 
-- `GET /api/species?keyword=&page=&size=`
-- `GET /api/species/hot`
-- `GET /api/species/:id`
+## 8. 私人日记设计与实现
 
-当前鸟种表没有可信图片字段。客户端只对能确定素材对应关系的白鹭、普通翠鸟、棕背伯劳显示现有实图；其他鸟种显示中性 `B` 标识，禁止按数组下标轮播照片。
+### 8.1 顶部快捷入口
 
-### 6.2 识别与日记
+登录态日记顶部保留两个同层级操作：
 
-- 上传识别图片后创建 recognition task；
-- 客户端轮询任务，展示候选结果；
-- 用户确认鸟种后，服务端原子创建 `Observation` 并关联媒体；
-- 识别确认按钮文案为“确认并写入日记”，完成后进入 `pages/diary/index`；
-- 未确认的识别图片按服务端策略在 24 小时后清理；
-- 日记列表、详情、更新和删除均由服务端鉴权并校验记录所有者。
+- `写日记`：进入 `subpackages/diary/create`；
+- `从照片识鸟`：进入 `pages/recognition/index`。
 
-## 7. 隐私与安全
+界面明确显示“仅自己可见”。访客只显示登录门禁，不提前请求私人数据。
 
-- 小程序内没有公开社交数据面；
-- 日记页明确提示“仅当前账号可见”；
-- 微信 AppSecret 只允许存在于服务端环境变量；
-- develop、trial、release 都使用 HTTPS API 环境；
-- 不记录或输出 token、AppSecret、数据库连接串和对象存储凭证；
-- 删除日记必须二次确认；账号注销和生产数据删除不纳入本次迁移；
-- 本次没有数据库 schema 变更，因此无需执行迁移。
+### 8.2 手写日记
 
-## 8. 可测量验收标准
+支持最多 9 张照片，以及标题、百科鸟种、日期、时间、地点名称和笔记。图片先以 `purpose=diary-draft` 上传；保存时由 `POST /api/observations` 接收去重后的 `mediaIds`，在同一数据库事务内检查 user、purpose、状态、过期时间和绑定状态，再创建 `source=manual` 的 Observation 并一次性绑定媒体。任一图片不符合条件时整单回滚。
 
-1. 注册路由不含 `recommend`、`messages`、`social`、`community` 或 `post`。
-2. 主导航只有首页、识别、日记、我的。
-3. 首页能够进入识别、百科和日记。
-4. 百科实际读取服务器目录，关键词“翠鸟”能返回包含“翠”的鸟种结果。
-5. 访客日记页显示登录提示，不尝试读取他人数据。
-6. 访客识别页先显示登录提示；识别确认写入 Observation 后跳转私人日记。
-7. HBuilderX 编译成功，微信开发者工具四个目标路由无 runtime exception。
-8. 生产健康、能力、鸟种接口可用；未认证观测接口返回 401。
-9. 上传前 AppID 与目标小程序一致，保留上一版本源码和可执行回滚路径。
-10. 真实 `wx.login` 能依次通过生产 `/auth/wx-login`、`/auth/me` 和私人 `/observations`。
-11. 开发版上传后再次通过健康检查和真实业务冒烟，才允许提交正式审核。
-12. “我的”页无 `208rpx` 无效顶部留白、emoji 和旧彩色菜单 PNG；五个入口、统一图标、分组层级及 Dock 选中态在开发者工具中可见并可交互。
+### 8.3 双列私人记录流
 
-## 9. 本次交付验证记录
+- 按日期分组；
+- 图片优先，两列按估算卡片高度分配；
+- 展示鸟种、确认状态、学名、笔记摘要、时间和地点；
+- 无可靠图片时使用自有中性剪影；
+- 不展示作者、头像、点赞、评论、关注、分享、粉丝或公开主页。
 
-- 前端 Node 合约测试：10/10 通过，其中 4 条新增“我的”页专项合约锁定五条路由、无社交边界、统一图标、真实头像兜底、资料同步顺序和主入口跳转策略；
-- 后端 Vitest：7 个测试文件、29 个测试通过；
-- HBuilderX 5.07：微信小程序编译成功；
-- 微信开发者工具 Stable `2.01.2510290` / WeChatLib `3.15.3`：在隔离 worktree `F:\CodexTemp\birdora-profile-verify-20260722` 的提交 `0489b57` 上，首页、百科、访客日记、“我的”、访客识别五个目标逐路由通过，关键选择器、Dock 遮挡检查和“个人信息”真实跳转全部通过，0 exception、0 console event；
-- Dock 专项：四项 DOM 与中文文案正确，首页→识鸟、首页→日记、首页→我的、我的→首页实际点击通过；识鸟页只有 1 个选中态；
-- Dock 视觉：选中态已改为横向圆角长方形，内容区由 `112rpx` 压至 `76rpx`，同宽截图可见高度约减少 22%，iPhone 安全区保留；详见根目录 `design-qa.md`；
-- “我的”页专项：HBuilderX 编译成功；微信开发者工具 iPhone 12/13 下资料卡、两组菜单、5 行入口和 Dock 均渲染成功，实际点击“个人信息”进入 `subpackages/profile/info/index`，0 runtime exception；首页/“我的”同尺寸对照图确认背景、玻璃卡片、英文 kicker、森林绿和暖金层级一致；
-- 百科 GUI 搜索“翠鸟”：返回“斑头大翠鸟”；
-- 生产 `/health` 已在 2026-07-21 23:16（Asia/Shanghai）恢复为 200；
-- 上传前真实登录门禁再次执行：本地 AppID/AppSecret 直连微信官方 `code2Session` 成功，凭据值没有写入日志或仓库；
-- 生产 `/auth/wx-login` 返回 HTTP 400 `invalid appsecret`，证明生产 `WX_APPSECRET` 与当前小程序凭据不一致；`/auth/me` 和私人 `/observations` 因无有效 JWT 未继续执行；
-- 2026-07-22 再次执行生产门禁：`/health`、鸟种搜索为 200，未认证 `/observations` 为 401；同一凭据直连微信官方 `code2Session` 仍成功，生产 `/auth/wx-login` 仍为 HTTP 400 `invalid appsecret`，因此继续禁止上传新开发版；
-- `guanniao` 与 `guanniao-proxy` 两条既有 SSH 通道均在认证前被远端关闭，当前没有带外云控制台权限修正 `.env` 并重启服务；因此没有上传 `1.2.0`，也没有宣称线上完成；
-- 旧版回滚验证：提交 `3a38801` 的小程序测试 2/2、服务端测试 29/29、HBuilderX 编译均通过。
+复盘管理从登录态日记进入，不再占用“我的”的一级菜单。
 
-GUI 自动化报告保存在仓库本地忽略目录 `.tmp/gui-check/20260721-final/`；“我的”页修改前、最终截图、首页同屏对照与专项报告保存在 `.tmp/gui-check/20260722-profile-redesign/`，最终隔离验证报告为 `clean-commit-full-smoke/report.json`。这些证据目录不提交截图和临时依赖。
+## 9. “我的”与统一视觉系统
 
-## 10. 发布与回滚
+“我的”使用与首页一致的森林绿、暖金、近白背景、玻璃卡片和英文 kicker。访客不显示虚构身份，登录后本人头像通过私有媒体组件携带 JWT 下载。
 
-发布顺序固定为：
+仅保留 4 个入口：
 
-```text
-源码提交 → 旧版本 Git bundle / 回滚 worktree → 回滚编译检查
-→ 1.2.0 发布编译 → 微信开发者工具上传 → 开发版健康检查
-→ 真实业务冒烟 → 提交审核/发布（需要小程序管理员权限）
+1. 观鸟成就；
+2. 观鸟日记；
+3. 个人信息；
+4. 账号与安全。
+
+菜单使用同一 Phosphor Regular 本地 SVG 家族，长昵称/ID 单行省略，底部留出 Dock 与安全区。没有关注、粉丝、点赞、公开主页或社区统计。
+
+## 10. 前端实现与数据边界
+
+- uni-app Vue 3 选项式 API；页面负责状态和组装，`components/` 负责纯 UI，`common/` 负责接口与视图模型适配。
+- `common/request.js` 统一生产 HTTPS API、JWT、401 和响应解包。
+- `PrivateMediaImage` 只允许仓库本地资产或经当前账号 JWT 下载的后端私有媒体；任意第三方远程 URL 被拒绝。
+- 百科列表支持分页、搜索竞态防护和中文字段适配；仅对已核验的本地鸟图做映射，否则使用中性剪影。
+- 设备和迁徙地图在能力不可用时显示诚实说明，不使用假数据制造已连接或已定位状态。
+- 所有小程序 Vue、JS、CSS、JSON 源文件控制在 300 行以内，防止页面继续膨胀为不可维护中心页。
+
+## 11. 服务端 API、安全和生命周期
+
+### 11.1 正式媒体契约
+
+- `POST /api/media/upload`：鉴权 multipart 上传；只允许单个 `purpose` 文本字段和单个 `file`。
+- 单图最大 10MB、最大 1200 万解码像素，仅接收真实 JPEG/PNG/WebP，并统一重编码为 JPEG。
+- 每进程最多并发处理 3 张、每用户最多 1 张；断开连接不会提前释放仍在运行的 Sharp/MinIO slot。
+- `GET /api/media/content/:publicId`：JWT + owner 校验的正式读取路径。
+- `GET /api/media/public/:publicId`：只作为同样要求 JWT/owner 的兼容别名。
+- `POST /api/media/presign`、`POST /api/media`：退役接口，固定返回 `410 Gone`。
+- `GET /api/media/:id/avatar`：历史可枚举头像路径，固定返回 `410 Gone`。
+
+### 11.2 一致性和清理
+
+- 上传使用持久化 `upload-staged` 指针、MinIO PUT、条件激活三段式；该 marker 是 writer fence，普通 cleanup 永不删除。
+- 删除按对象引用和 owner 检查；跨账号重复 `objectKey` 无法证明归属时 fail closed。
+- cleanup 使用 PostgreSQL session advisory lock、有限批次、公平轮转和 `Promise.allSettled`，网络请求有硬超时。
+- 账号删除先撤销身份并写入 `account-delete-pending`，对象擦除交给持久任务；默认 `MINIO_ERASURE_VERIFIED=false`，不会误报已彻底删除。
+- 识别入队、重试、worker 读取和 stale 回收均有所有权、用途、尺寸、状态、队列和次数限制。
+
+本次已提交后端没有 Prisma schema 或 migration 变更。生产部署前仍必须使用生产数据副本验证历史数据关系与查询计划，不能只在空库验收。
+
+## 12. 本地测试、构建与 GUI 实测
+
+### 12.1 自动测试与静态检查
+
+最近一次已提交基线验证：
+
+- App：`84/84` 合约测试通过；
+- Server：20 个测试文件、`169/169` 测试通过；
+- Server：69 个受跟踪 JS 文件 `node --check` 通过；
+- Prisma schema：`prisma validate` 通过；
+- 生产依赖：`npm audit --omit=dev` 为 0 vulnerabilities；
+- `git diff --check` 通过；
+- 未显式授权的数据库 E2E 正确 fail closed。
+
+真实 PostgreSQL + MinIO E2E 不属于上述 169 个单元/安全测试，当前电脑 MinIO 未运行，数据库专用测试凭据也未验证，故不得混写成已经通过。
+
+### 12.2 构建与预览
+
+HBuilderX 构建命令已成功：
+
+```powershell
+F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project C:\Users\Administrator\Documents\逸轩_开发\miniprogram\birdora\app --compile true --continue-on-error false
 ```
 
-小程序回滚不涉及数据库。若开发版 `1.2.0` 有问题，使用保留的上一版本 worktree 重新编译并上传回滚版本；正式版回退需要在微信公众平台选择通过审核的稳定版本或重新提交回滚构建。
+微信开发者工具官方 CLI preview 已成功，AppID 正确；包体总计 1,663,528 bytes，主包 788,772 bytes。
 
-本次生产操作前保留：
+### 12.3 GUI 证据边界
 
-- Git bundle：`C:\Users\Administrator\Documents\逸轩_开发\backups\birdora\20260721-pre-1.2.0\birdora-pre-1.2.0.bundle`；
-- 可执行回滚 worktree：`F:\CodexTemp\birdora-rollback-1.1.1-20260721`，固定到 `3a38801`；
-- 已检查的回滚编译命令：`F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\CodexTemp\birdora-rollback-1.1.1-20260721\app --compile true --continue-on-error false`；
-- 已核对语法的开发版回滚上传命令：`F:\Desktop\微信web开发者工具\cli.bat upload --project F:\CodexTemp\birdora-rollback-1.1.1-20260721\app\unpackage\dist\dev\mp-weixin -v 1.2.1 -d "回滚到稳定提交 3a38801"`。该命令只在 `1.2.0` 已上传且冒烟失败时执行。
+`.tmp/gui-check/20260722-diary-masonry-final/report.json` 中首页、百科、访客日记、访客“我的”分别通过，0 exception、0 console event；整份报告因自动化连接在识鸟前超时而为 `ok:false`。`.tmp/gui-check/20260722-diary-masonry-final/recognition-retry/report.json` 单独验证访客识鸟通过。
 
-当前部署状态：`1.2.0` 尚未上传。生产健康接口已恢复，但必须先由服务器负责人更正 `WX_APPSECRET`、重启 `birdora-api`，再重跑真实登录，随后才允许上传和执行开发版冒烟。
+后续最终复验遇到微信开发者工具 NW.js 灰屏，即使清理进程并重启仍无法建立 GUI 自动化连接。该问题归类为本机 IDE 会话阻塞，不能据此把最终 HEAD 宣称为五路由整轮 GUI 通过。登录态顶部入口、有数据双列流、私有媒体和手写提交缺有效生产 JWT，只有源码/合约证据。
 
-## 11. 后续事项
+## 13. 生产接口匿名只读冒烟
 
-| 事项 | 负责人 | 前置条件 |
-|---|---|---|
-| 为 1386 个鸟种补充经过授权且能可靠映射的图片 | 内容/数据负责人 | 图片版权、物种 ID 映射、对象存储字段 |
-| 已登录账号的日记新增/编辑/删除真机验收 | 测试负责人 | 可用测试账号和允许写入的测试数据 |
-| 相册选择、上传、AI 推理全链路真机验收 | AI/测试负责人 | 真机权限、模型服务稳定、测试鸟图 |
-| 正式版提交微信审核并发布 | 小程序管理员 | 管理员权限、隐私指引与类目审核确认 |
-| 清理历史 Post/Favorite/Message 表 | 数据负责人 | 生产数据副本迁移验证和正式变更审批 |
-| 更正生产 `WX_APPSECRET` 并重启 `birdora-api` | 服务器/云平台管理员 | 阿里云控制台或恢复 SSH；修改前备份 `.env`，修复前不得上传新开发版 |
-| 恢复 `39.106.221.224:22` 的 SSH 可用性 | 服务器/云平台管理员 | 安全组、sshd、Fail2ban 或云控制台带外检查 |
+2026-07-22 05:58（Asia/Shanghai）实测：
 
-正式审核前还必须把 `app/common/legalDocs.js` 中的占位联系邮箱替换为运营方确认的真实个人信息保护联系方式；该业务信息不能由开发者猜测。
+| 请求 | 结果 |
+| --- | --- |
+| `GET /api/health` | 200 |
+| `GET /api/capabilities` | 200，`aiRecognition=true` |
+| `GET /api/species/hot` | 200，10 项 |
+| 搜索“翠鸟” | 200，3 项：斑头大翠鸟、普通翠鸟、三趾翠鸟 |
+| 未认证 `/api/observations` | 401 |
+| 未认证 `/api/review-tasks` | 401 |
+| 未认证 `/api/media/content/<不存在ID>` | 401 |
+| `/api/media/public/<不存在ID>` | 404，仍是旧生产行为 |
+| `/api/media/2147483647/avatar` | 404，仍是旧生产行为 |
+| `/api/species/494/photo` | 404，接口不存在 |
+| 根路径 `/health` | Nginx 404；正确路径是 `/api/health` |
+
+公开读取可用且匿名私人接口被拒绝，但 404 的旧媒体行为证明最终后端尚未部署。生产没有暴露可查询 commit/version 的端点，不能猜测精确运行版本。
+
+## 14. 分支、提交、部署与运行状态
+
+- 当前分支：`codex/wechat-login-delivery-20260721`；
+- 远端对比基线：`origin/codex/wechat-login-delivery-20260721` 的 `9fbf6f9`；
+- 小程序候选：`1.2.0`，尚未上传、审核或发布；
+- 服务端包版本：`1.1.1`，集成安全后端尚未部署；
+- 本机已有开发服务曾因 Prisma DLL 被运行中 Node 进程占用，停止该本机进程后 `npm ci` 与 Prisma Client 生成成功；这不是生产故障；
+- 生产实际使用 systemd 还是 PM2、部署目录是 `/root/birdora-server` 还是 `/opt/birdora-server`，尚未通过 SSH 核实。
+
+## 15. 备份与回滚
+
+已验证的源码保护点：
+
+- `C:\Users\Administrator\Documents\逸轩_开发\backups\birdora\20260721-pre-1.2.0\birdora-pre-1.2.0.bundle`；
+- `C:\Users\Administrator\Documents\逸轩_开发\backups\birdora\20260722-0622-pre-backend-merge\birdora-pre-backend-merge.bundle`；
+- 具名 stash：`cdd7478362470ee0316b237b5ddc176d9a4ac690`，保存延期登录与 SpeciesPhoto 候选；
+- 稳定回滚 worktree：`F:\CodexTemp\birdora-rollback-1.1.1-20260721`，提交 `3a38801`。
+
+小程序回滚构建命令已核对：
+
+```powershell
+F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\CodexTemp\birdora-rollback-1.1.1-20260721\app --compile true --continue-on-error false
+```
+
+以下回滚上传命令只核对过语法，未执行；只有 `1.2.0` 已上传且冒烟失败时才运行：
+
+```powershell
+F:\Desktop\微信web开发者工具\cli.bat upload --project F:\CodexTemp\birdora-rollback-1.1.1-20260721\app\unpackage\dist\dev\mp-weixin -v 1.2.1 -d "回滚到稳定提交 3a38801"
+```
+
+本轮未触碰生产，因此没有本轮生产 `.env`、运行目录、PostgreSQL 或 MinIO 备份。未来部署必须按以下顺序执行：
+
+1. 核实真实部署路径、进程管理器、运行 commit 和低权限部署账号；
+2. 同时点备份 `.env`、运行源码、PostgreSQL dump、MinIO bucket/versions 和进程配置，并校验备份可读；
+3. 将数据库备份恢复到隔离副本，执行兼容 SQL 和真实数据量 `EXPLAIN ANALYZE`；
+4. 在隔离 PostgreSQL + MinIO 上执行双连接和故障注入 E2E；
+5. 停止全部 writer/旧 cleanup，旋转旧对象存储凭据，完成 staged reconcile 和对象库存核对；
+6. 部署、健康检查、微信登录、上传、识别、确认写日记、读取和删除真实冒烟；
+7. 保留原运行目录和同时点数据备份，确认稳定后再结束维护窗口。
+
+后端只能回滚到继续保护 durable `upload-staged` marker 的版本。若目标旧版本会把该 marker 当普通过期数据删除，必须保持所有 API writer 和 cleanup 停止，不能直接回退。
+
+## 16. 隔离候选与排除项
+
+主工作区仍保留两组用户候选改动，但它们不进入本次正式交付提交：
+
+- `LOCAL_WECHAT_LOGIN_ENABLED` 本地回环登录候选及说明；
+- `SpeciesPhoto` schema、迁移、离线导入器、图片 API 和部署说明。
+
+这些改动同时保存在具名 stash 和 bundle 中。最终验证必须从干净提交构建，生产部署不得复制当前 dirty 工作目录。SpeciesPhoto 必须先在生产数据副本验证迁移兼容性、完成图片版权清单并在真实 MinIO 环境验收，才能另行交付。
+
+## 17. 尚未完成事项、负责人和阻塞
+
+| 事项 | 状态 | 负责人 | 阻塞原因 |
+| --- | --- | --- | --- |
+| 真实微信登录、`/auth/me`、生产 JWT | 未执行 | 用户 / 服务器管理员 | 用户明确延期到可 SSH 的电脑 |
+| 集成后端部署、日志和进程健康 | 未执行 | 服务器管理员 | 当前电脑不具备已确认的生产 SSH 操作条件 |
+| 生产数据副本兼容与 `EXPLAIN ANALYZE` | 未执行 | DBA / 运维 | 尚未取得同时点生产副本 |
+| MinIO versioning、对象锁、重复键、孤儿对象审计 | 未执行 | 运维 | 需要生产对象存储权限 |
+| 登录态日记新增/编辑/删除/私有图片真机冒烟 | 未执行 | 测试 / 小程序管理员 | 缺有效生产 JWT 与测试账号 |
+| AI 相册上传、推理、确认写日记全链路 | 未执行 | AI / 测试 | 同上，且需真实模型服务 |
+| 小程序 `1.2.0` 上传、审核、发布 | 未执行 | 小程序管理员 | 以上生产门禁未完成 |
+| 第三方栅格图片授权证据 | 未完成 | 内容 / 版权负责人 | 缺作品页、作者和许可文件 |
+| 隐私协议真实联系方式 | 未完成 | 运营 / 法务 | 当前仍为 `contact@example.com` |
+| SpeciesPhoto 候选 | 本次排除 | 后端 / 内容负责人 | 未在生产数据副本和真实 MinIO 验证 |
+
+最终判断：不得对外宣称本版本已经完整上线；可以准确表述为“本地源码、测试、构建和匿名线上只读检查完成，生产部署与真实登录业务验收待 SSH 交付阶段完成”。
