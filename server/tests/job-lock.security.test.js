@@ -51,4 +51,3 @@ describe('cleanup PostgreSQL session advisory lock', () => {
     expect(client.end).toHaveBeenCalledOnce()
   })
 })
-
