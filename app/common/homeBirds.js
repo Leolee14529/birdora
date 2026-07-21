@@ -1,10 +1,11 @@
 // 首页「热门鸟种」横滑列表数据层。
 // 数据来自后端 /species/hot；接后端只换这一层，页面/组件不动。
-// 注意：后端鸟种字典（eBird 分类库）暂无图片字段，先用本地静态图占位，
-// 以后给 species 表加 imageUrl 字段后，这里改成读 sp.imageUrl 即可。
+// 注意：后端鸟种字典（eBird 分类库）暂无图片字段。
+// 仅为已核对的鸟种使用对应本地图，其他鸟种显示中性字母占位，避免图文错配。
 import { get } from './request.js'
+import { hasSpeciesPhoto, speciesImage } from './species.js'
 
-// 占位图（后端鸟种暂无图，按序循环）
+// 已核对名称与内容一致的本地鸟图
 const PLACEHOLDER_IMAGES = [
 	'/static/birdora/home-shrike.jpg',
 	'/static/birdora/home-kingfisher.jpg',
@@ -13,18 +14,19 @@ const PLACEHOLDER_IMAGES = [
 
 // 离线 / 接口失败时的兜底数据，保证首页不空白
 export const fallbackBirds = [
-	{ name: '棕背伯劳', latin: 'Lanius schach', image: PLACEHOLDER_IMAGES[0] },
-	{ name: '普通翠鸟', latin: 'Alcedo atthis', image: PLACEHOLDER_IMAGES[1] },
-	{ name: '白鹭', latin: 'Egretta garzetta', image: PLACEHOLDER_IMAGES[2] }
+	{ name: '棕背伯劳', latin: 'Lanius schach', image: PLACEHOLDER_IMAGES[0], hasSpeciesPhoto: true },
+	{ name: '普通翠鸟', latin: 'Alcedo atthis', image: PLACEHOLDER_IMAGES[1], hasSpeciesPhoto: true },
+	{ name: '白鹭', latin: 'Egretta garzetta', image: PLACEHOLDER_IMAGES[2], hasSpeciesPhoto: true }
 ]
 
-// 后端 species → 首页卡片字段（name 中文名 / latin 学名 / image 占位图）
-function toCard(sp, i) {
+// 后端 species → 首页卡片字段（name 中文名 / latin 学名 / image 已核对图片或中性占位）
+function toCard(sp) {
 	return {
 		id: sp.id,
 		name: sp.comName || sp.sciName || '未知鸟种',
 		latin: sp.sciName || '',
-		image: PLACEHOLDER_IMAGES[i % PLACEHOLDER_IMAGES.length]
+		image: speciesImage(sp),
+		hasSpeciesPhoto: hasSpeciesPhoto(sp)
 	}
 }
 

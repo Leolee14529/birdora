@@ -1,27 +1,17 @@
 <template>
-	<view class="home-header" :style="{ paddingTop: topOffset + 'px' }">
+	<view class="home-header" :style="{ paddingTop: topOffset + 'px', paddingRight: rightInset + 'px' }">
 		<image class="home-header__bird" src="/static/birdora/ui-bird-logo.png" mode="aspectFit" />
-		<view class="home-header__tabs">
-			<text
-				class="home-header__tab"
-				:class="{ 'home-header__tab--active': active === 'recommend' }"
-				@click="openRecommend"
-			>精选</text>
-			<text
-				class="home-header__tab"
-				:class="{ 'home-header__tab--active': active === 'discover' }"
-				@click="openDiscover"
-			>发现</text>
+		<view class="home-header__identity">
+			<text class="home-header__name">Birdora</text>
+			<text class="home-header__tagline">私人观鸟助手</text>
 		</view>
+		<view class="home-header__privacy glass-pill">仅自己可见</view>
 	</view>
 </template>
 
 <script>
 export default {
 	name: 'HomeHeader',
-	props: {
-		active: { type: String, default: 'discover' }
-	},
 	data() {
 		return {
 			topOffset: 0,
@@ -42,24 +32,13 @@ export default {
 		} catch (e) {}
 		this.topOffset = top
 		this.rightInset = rightInset
-	},
-	methods: {
-		openRecommend() {
-			if (this.active === 'recommend') return
-			uni.navigateTo({ url: '/pages/recommend/index' })
-		},
-		openDiscover() {
-			if (this.active === 'discover') return
-			uni.redirectTo({ url: '/pages/home/index' })
-		}
 	}
 }
 </script>
 
 <style scoped>
 .home-header {
-	display: grid;
-	grid-template-columns: 1fr auto 1fr;
+	display: flex;
 	align-items: center;
 }
 
@@ -68,21 +47,35 @@ export default {
 	height: 54rpx;
 }
 
-.home-header__tabs {
+.home-header__identity {
 	display: flex;
-	align-items: center;
-	gap: 36rpx;
+	margin-left: 14rpx;
+	flex: 1;
+	flex-direction: column;
 }
 
-.home-header__tab {
-	color: #8a9690;
+.home-header__name {
+	color: #13251d;
 	font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
 	font-size: 30rpx;
-	font-weight: 400;
+	font-weight: 800;
+	letter-spacing: 1rpx;
 }
 
-.home-header__tab--active {
-	color: #111a16;
+.home-header__tagline {
+	margin-top: 2rpx;
+	color: #6f7f77;
+	font-size: 19rpx;
+}
+
+.home-header__privacy {
+	display: flex;
+	height: 48rpx;
+	padding: 0 18rpx;
+	align-items: center;
+	color: #315e4d;
+	font-size: 20rpx;
 	font-weight: 700;
+	white-space: nowrap;
 }
 </style>

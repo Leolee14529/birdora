@@ -1,19 +1,19 @@
 <template>
-	<view class="hero-card glass-float">
+	<view class="hero-card glass-float" hover-class="hero-card--pressed" @click="$emit('select')">
 		<image class="hero-card__image" src="/static/birdora/home-hero-egret.jpg" mode="widthFix" />
 		<view class="hero-card__shade"></view>
 		<view class="hero-card__content">
-			<view class="hero-card__eyebrow glass-pill">
-				<text class="hero-card__eyebrow-text">今日推荐观鸟地</text>
-			</view>
-			<text class="hero-card__title">杭州 · 西溪湿地公园</text>
+			<text class="hero-card__eyebrow">BIRDORA FIELD NOTES</text>
+			<text class="hero-card__title">看见、识别、记住\n每一次相遇</text>
+			<view class="hero-card__action glass-pill">开始识鸟</view>
 		</view>
 	</view>
 </template>
 
 <script>
 export default {
-	name: 'HomeHeroCard'
+	name: 'HomeHeroCard',
+	emits: ['select']
 }
 </script>
 
@@ -24,6 +24,10 @@ export default {
 	margin-top: 48rpx;
 	overflow: hidden;
 	border-radius: 26rpx;
+}
+
+.hero-card--pressed {
+	opacity: 0.94;
 }
 
 .hero-card__image {
@@ -38,7 +42,7 @@ export default {
 	inset: 0;
 	width: 100%;
 	height: 100%;
-	background: linear-gradient(90deg, rgba(15, 42, 31, 0.7), rgba(15, 42, 31, 0.04));
+	background: linear-gradient(90deg, rgba(12, 33, 25, 0.88), rgba(15, 42, 31, 0.08));
 }
 
 .hero-card__content {
@@ -53,25 +57,31 @@ export default {
 }
 
 .hero-card__eyebrow {
-	display: inline-flex;
-	padding: 10rpx 26rpx;
-	background: linear-gradient(135deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1));
-	box-shadow:
-		0 0 0 1rpx rgba(255, 255, 255, 0.4) inset,
-		0 8rpx 20rpx rgba(15, 42, 31, 0.2);
-}
-
-.hero-card__eyebrow-text {
 	color: #ffffff;
-	font-size: 26rpx;
+	font-size: 19rpx;
 	font-weight: 700;
+	letter-spacing: 3rpx;
+	opacity: 0.78;
 	text-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.35);
 }
 
 .hero-card__title {
 	margin: 16rpx 0 0;
-	font-size: 40rpx;
+	font-size: 42rpx;
 	font-weight: 700;
+	line-height: 1.25;
 	text-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.4);
+}
+
+.hero-card__action {
+	display: flex;
+	height: 54rpx;
+	margin-top: 22rpx;
+	padding: 0 24rpx;
+	align-items: center;
+	background: rgba(255, 255, 255, 0.84);
+	color: #244e3e;
+	font-size: 23rpx;
+	font-weight: 800;
 }
 </style>

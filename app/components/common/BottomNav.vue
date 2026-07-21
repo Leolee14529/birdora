@@ -24,7 +24,6 @@
 			@click="open(item)"
 		>
 			<text class="bottom-nav__label">{{ item.label }}</text>
-			<text v-if="item.badge" class="bottom-nav__badge">{{ item.badge }}</text>
 		</view>
 	</view>
 </template>
@@ -39,18 +38,17 @@ export default {
 		return {
 			items: [
 				{ key: 'home', label: '首页', url: '/pages/home/index' },
-				{ key: 'device', label: '设备', url: '/pages/device/index' },
-				{ key: 'messages', label: '消息', url: '/pages/messages/index' },
+				{ key: 'diary', label: '日记', url: '/pages/diary/index' },
 				{ key: 'profile', label: '我的', url: '/pages/profile/index' }
 			]
 		}
 	},
 	computed: {
 		leftItems() {
-			return this.items.slice(0, 2)
+			return this.items.slice(0, 1)
 		},
 		rightItems() {
-			return this.items.slice(2)
+			return this.items.slice(1)
 		}
 	},
 	methods: {
@@ -74,7 +72,7 @@ export default {
 	z-index: 20;
 	display: grid;
 	height: 112rpx;
-	grid-template-columns: repeat(5, 1fr);
+	grid-template-columns: repeat(4, 1fr);
 	align-items: center;
 	padding: 0 18rpx;
 }
@@ -99,25 +97,6 @@ export default {
 	font-weight: inherit;
 	line-height: 1.15;
 	white-space: nowrap;
-}
-
-.bottom-nav__badge {
-	position: absolute;
-	top: -8rpx;
-	left: 50%;
-	display: flex;
-	width: 38rpx;
-	height: 38rpx;
-	margin-left: 30rpx;
-	align-items: center;
-	justify-content: center;
-	border-radius: 50%;
-	background: #ff544d;
-	box-shadow: 0 0 0 1rpx rgba(255, 255, 255, 0.6) inset;
-	color: #ffffff;
-	font-size: 24rpx;
-	font-weight: 800;
-	line-height: 1;
 }
 
 .bottom-nav__create {

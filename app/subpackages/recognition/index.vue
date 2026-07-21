@@ -1,7 +1,12 @@
 <template>
 	<view class="page-shell recognition-page">
 		<AppHeader title="AI 识鸟" left />
-		<view class="recognition-card glass-card">
+		<view v-if="!loggedIn" class="recognition-login-card glass-card">
+			<text class="recognition-login-card__title">登录后开始识鸟</text>
+			<text class="recognition-login-card__desc">识别图片和确认结果会关联到你的私人观鸟日记，不会公开展示。</text>
+			<button class="primary-button" @click="openLogin">微信登录</button>
+		</view>
+		<view v-else class="recognition-card glass-card">
 			<view class="preview-shell">
 				<image v-if="imagePath" class="preview" :src="imagePath" mode="aspectFill" />
 				<view v-else class="empty-preview">
@@ -19,7 +24,7 @@
 			<text class="privacy">照片仅用于鸟种识别；未保存为观测记录的图片将在 24 小时后删除。</text>
 		</view>
 
-		<view v-if="state === 'succeeded'" class="result-card glass-card">
+		<view v-if="loggedIn && state === 'succeeded'" class="result-card glass-card">
 			<text class="result-title">请选择最符合的鸟种</text>
 			<view v-for="item in candidates" :key="item.speciesId" class="candidate" :class="{ selected: selectedSpeciesId === item.speciesId }" @click="selectedSpeciesId = item.speciesId">
 				<view class="candidate-main"><text class="candidate-name">{{ item.comName }}</text><text class="candidate-latin">{{ item.sciName }}</text></view>
@@ -31,7 +36,7 @@
 				<button class="manual-search__button glass-pill" hover-class="glass-pressed" @click="runSearch">搜索</button>
 				<view v-for="bird in searchResults" :key="bird.id" class="search-item" hover-class="glass-pressed" @click="selectManual(bird)">{{ bird.comName }} · {{ bird.sciName }}</view>
 			</view>
-			<button class="primary-button confirm" hover-class="glass-pressed" :disabled="!selectedSpeciesId || state === 'confirming'" @click="confirm">{{ state === 'confirming' ? '保存中…' : '确认并保存记录' }}</button>
+			<button class="primary-button confirm" hover-class="glass-pressed" :disabled="!selectedSpeciesId || state === 'confirming'" @click="confirm">{{ state === 'confirming' ? '保存中…' : '确认并写入日记' }}</button>
 		</view>
 	</view>
 </template>
@@ -39,6 +44,7 @@
 <script>
 import AppHeader from '@/components/common/AppHeader.vue'
 import { uploadRecognitionImage, createRecognition, getRecognition, retryRecognition, confirmRecognition, searchSpecies } from '@/common/recognition.js'
+import { getToken } from '@/common/request.js'
 
 const FAILURE_TEXT = {
 	INVALID_IMAGE: '图片无法读取，请换一张照片', NO_BIRD: '没有检测到鸟，请选择主体更清晰的照片',
@@ -48,13 +54,15 @@ const FAILURE_TEXT = {
 
 export default {
 	components: { AppHeader },
-	data() { return { state:'idle', imagePath:'', media:null, taskId:'', candidates:[], selectedSpeciesId:null, errorText:'', deadline:0, timer:null, manualOpen:false, keyword:'', searchResults:[] } },
+	data() { return { loggedIn:false, state:'idle', imagePath:'', media:null, taskId:'', candidates:[], selectedSpeciesId:null, errorText:'', deadline:0, timer:null, manualOpen:false, keyword:'', searchResults:[] } },
 	computed: {
 		busy() { return ['uploading','queued','processing','confirming'].includes(this.state) },
 		progressText() { return { uploading:'正在上传图片…', queued:'正在排队…', processing:'正在识别鸟种…', confirming:'正在保存记录…' }[this.state] || '' }
 	},
+	onShow() { this.loggedIn=Boolean(getToken()) },
 	onUnload() { this.stopPolling() },
 	methods: {
+		openLogin() { uni.navigateTo({ url:'/pages/auth/welcome?redirect=' + encodeURIComponent('/subpackages/recognition/index') }) },
 		percent(value) { return `${Math.round(Number(value || 0) * 100)}%` },
 		chooseImage() {
 			uni.chooseImage({ count:1, sourceType:['album'], sizeType:['compressed'], success: async (res) => { await this.start(res.tempFilePaths[0]) } })
@@ -116,7 +124,7 @@ export default {
 		async confirm() {
 			if(!this.selectedSpeciesId || this.state==='confirming') return
 			this.state='confirming'
-			try { await confirmRecognition(this.taskId,this.selectedSpeciesId); uni.showToast({title:'已保存',icon:'success'}); setTimeout(()=>uni.redirectTo({url:'/subpackages/social/records/index'}),500) }
+			try { await confirmRecognition(this.taskId,this.selectedSpeciesId); uni.showToast({title:'已写入日记',icon:'success'}); setTimeout(()=>uni.redirectTo({url:'/pages/diary/index'}),500) }
 			catch(e) { this.state='succeeded'; this.errorText=e.message }
 		}
 	}
@@ -136,6 +144,27 @@ export default {
 .result-card {
 	margin-bottom: 28rpx;
 	padding: 28rpx;
+}
+
+.recognition-login-card {
+	display: flex;
+	margin-top: 22rpx;
+	padding: 38rpx;
+	align-items: flex-start;
+	flex-direction: column;
+}
+
+.recognition-login-card__title {
+	color: #17352a;
+	font-size: 31rpx;
+	font-weight: 850;
+}
+
+.recognition-login-card__desc {
+	margin: 14rpx 0 28rpx;
+	color: #71827a;
+	font-size: 23rpx;
+	line-height: 1.6;
 }
 
 .preview-shell {

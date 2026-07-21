@@ -1,8 +1,9 @@
 <template>
 	<scroll-view class="bird-scroll" scroll-x :show-scrollbar="false">
 		<view class="bird-list">
-			<view v-for="bird in birds" :key="bird.name" class="bird-card glass-float">
-				<image class="bird-card__image" :src="bird.image" mode="aspectFill" />
+			<view v-for="bird in birds" :key="bird.id || bird.name" class="bird-card glass-float" hover-class="bird-card--pressed" @click="$emit('select', bird)">
+				<image v-if="bird.hasSpeciesPhoto !== false" class="bird-card__image" :src="bird.image" mode="aspectFill" />
+				<view v-else class="bird-card__placeholder"><text>B</text></view>
 				<view class="bird-card__shade"></view>
 				<view class="bird-card__content">
 					<text class="bird-card__name">{{ bird.name }}</text>
@@ -18,7 +19,8 @@ export default {
 	name: 'BirdSpeciesScroll',
 	props: {
 		birds: { type: Array, default: () => [] }
-	}
+	},
+	emits: ['select']
 }
 </script>
 
@@ -44,12 +46,27 @@ export default {
 	border-radius: 26rpx;
 }
 
+.bird-card--pressed {
+	opacity: 0.88;
+}
+
 .bird-card__image,
-.bird-card__shade {
+.bird-card__shade,
+.bird-card__placeholder {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
+}
+
+.bird-card__placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: linear-gradient(145deg, #244e3e, #6f8f7d);
+	color: rgba(255, 255, 255, 0.54);
+	font-size: 88rpx;
+	font-weight: 850;
 }
 
 .bird-card__shade {

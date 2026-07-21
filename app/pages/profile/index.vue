@@ -21,7 +21,7 @@ export default {
 			menu: [
 				{ label: '个人信息', icon: '/static/birdora/profile-person.png', url: '/subpackages/profile/info/index' },
 				{ label: '观鸟成就', icon: '/static/birdora/profile-achievement.png', url: '/subpackages/profile/achievement/index' },
-				{ label: '观测记录', icon: '/static/birdora/profile-records.png', url: '/subpackages/social/records/index' },
+				{ label: '观鸟日记', icon: '/static/birdora/profile-records.png', url: '/pages/diary/index' },
 				{ label: '复盘管理', icon: '/static/birdora/profile-review.png', url: '/subpackages/assets/review/index' },
 				{ label: '账号与安全', icon: '/static/birdora/profile-settings.png', url: '/subpackages/profile/settings/index' }
 			]

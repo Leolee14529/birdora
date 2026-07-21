@@ -13,25 +13,13 @@
 			}
 		},
 		{
-			"path": "pages/recommend/index",
-			"style": {
-				"navigationStyle": "custom"
-			}
-		},
-		{
-			"path": "pages/recommend/detail",
+			"path": "pages/diary/index",
 			"style": {
 				"navigationStyle": "custom"
 			}
 		},
 		{
 			"path": "pages/device/index",
-			"style": {
-				"navigationStyle": "custom"
-			}
-		},
-		{
-			"path": "pages/messages/index",
 			"style": {
 				"navigationStyle": "custom"
 			}
@@ -81,17 +69,29 @@
 			]
 		},
 		{
-			"root": "subpackages/social",
-			"name": "social",
+			"root": "subpackages/diary",
+			"name": "diary",
 			"pages": [
 				{
-					"path": "publish/index",
+					"path": "detail",
+					"style": {
+						"navigationStyle": "custom"
+					}
+				}
+			]
+		},
+		{
+			"root": "subpackages/species",
+			"name": "species",
+			"pages": [
+				{
+					"path": "index",
 					"style": {
 						"navigationStyle": "custom"
 					}
 				},
 				{
-					"path": "records/index",
+					"path": "detail",
 					"style": {
 						"navigationStyle": "custom"
 					}

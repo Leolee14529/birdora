@@ -33,13 +33,12 @@ import { clearSession, getWechatLoginErrorMessage, loginWithWechat } from '@/com
 const HOME_URL = '/pages/home/index'
 const ALLOWED_REDIRECTS = new Set([
 	'/pages/home/index',
-	'/pages/recommend/index',
-	'/pages/recommend/detail',
+	'/pages/diary/index',
 	'/pages/device/index',
-	'/pages/messages/index',
 	'/pages/profile/index',
-	'/subpackages/social/publish/index',
-	'/subpackages/social/records/index',
+	'/subpackages/diary/detail',
+	'/subpackages/species/index',
+	'/subpackages/species/detail',
 	'/subpackages/device/unpaired/index',
 	'/subpackages/device/pairing/index',
 	'/subpackages/device/connected/index',
