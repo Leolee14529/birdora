@@ -176,10 +176,66 @@ describe('API 端到端（连真库）', () => {
     expect(conflict.status).toBe(409)
   })
 
+  it('手动日记只原子绑定本人未过期草稿图片', async () => {
+    const [owner, other] = await Promise.all([
+      prisma.user.findFirst({ where: { email: TEST_EMAIL } }),
+      prisma.user.findFirst({ where: { email: TEST_EMAIL_2 } })
+    ])
+    const [ownDraft, otherDraft] = await Promise.all([
+      prisma.mediaAsset.create({
+        data: {
+          userId: owner.id,
+          objectKey: `${owner.id}/diary-draft/e2e-own.jpg`,
+          type: 'image',
+          purpose: 'diary-draft',
+          expiresAt: new Date(Date.now() + 60_000),
+          mimeType: 'image/jpeg',
+          size: 128
+        }
+      }),
+      prisma.mediaAsset.create({
+        data: {
+          userId: other.id,
+          objectKey: `${other.id}/diary-draft/e2e-other.jpg`,
+          type: 'image',
+          purpose: 'diary-draft',
+          expiresAt: new Date(Date.now() + 60_000),
+          mimeType: 'image/jpeg',
+          size: 128
+        }
+      })
+    ])
+
+    const forbidden = await request(app)
+      .post('/api/observations')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: '不应部分创建', mediaIds: [ownDraft.id, otherDraft.id] })
+    expect(forbidden.status).toBe(400)
+    expect(await prisma.observation.count({ where: { userId: owner.id, title: '不应部分创建' } })).toBe(0)
+    expect((await prisma.mediaAsset.findUnique({ where: { id: ownDraft.id } })).observationId).toBeNull()
+
+    const created = await request(app)
+      .post('/api/observations')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: '私人图片日记', mediaIds: [ownDraft.id] })
+    expect(created.status).toBe(200)
+    expect(created.body.data.source).toBe('manual')
+    expect(created.body.data.mediaAssets).toHaveLength(1)
+    expect(created.body.data.mediaAssets[0]).toMatchObject({
+      id: ownDraft.id,
+      purpose: 'observation',
+      contentUrl: expect.stringMatching(/^\/api\/media\/content\//)
+    })
+    expect(created.body.data.mediaAssets[0].objectKey).toBeUndefined()
+    const bound = await prisma.mediaAsset.findUnique({ where: { id: ownDraft.id } })
+    expect(bound.observationId).toBe(created.body.data.id)
+    expect(bound.expiresAt).toBeNull()
+  })
+
   it('头像只能绑定当前用户拥有的图片媒体', async () => {
     const second = await prisma.user.findFirst({ where: { email: TEST_EMAIL_2 } })
     const media = await prisma.mediaAsset.create({
-      data: { userId: second.id, objectKey: 'tests/avatar.jpg', type: 'image', mimeType: 'image/jpeg' }
+      data: { userId: second.id, objectKey: 'tests/avatar.jpg', type: 'image', purpose: 'general', mimeType: 'image/jpeg' }
     })
     avatarMediaId = media.id
 

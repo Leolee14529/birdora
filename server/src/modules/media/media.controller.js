@@ -13,10 +13,11 @@ export const upload = asyncHandler(async (req, res) => {
   ok(res, await service.upload(req.userId, req.file, req.body?.purpose))
 })
 
-export const publicContent = asyncHandler(async (req, res) => {
-  const { stream, mimeType, size } = await service.getPublicContent(req.params.publicId)
+export const privateContent = asyncHandler(async (req, res) => {
+  const { stream, mimeType, size } = await service.getPrivateContent(req.userId, req.params.publicId)
   res.set('Content-Type', mimeType || 'application/octet-stream')
-  res.set('Cache-Control', 'public, max-age=3600')
+  res.set('Cache-Control', 'private, no-store')
+  res.set('X-Content-Type-Options', 'nosniff')
   if (size) res.set('Content-Length', String(size))
   stream.pipe(res)
 })

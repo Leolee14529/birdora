@@ -1,6 +1,8 @@
 import prisma from '../../db/prisma.js'
 import config from '../../config/index.js'
 import { AppError } from '../../utils/appError.js'
+import { serializeMedia } from '../media/media.service.js'
+import { serializeObservation } from '../observation/observation.service.js'
 
 function view(task) {
   return {
@@ -9,7 +11,7 @@ function view(task) {
     candidates: task.candidates || [],
     failureCode: task.failureCode,
     modelVersion: task.modelVersion,
-    media: task.media ? { id: task.media.id, publicUrl: `/api/media/public/${task.media.publicId}` } : undefined,
+    media: task.media ? serializeMedia(task.media) : undefined,
     observationId: task.observationId,
     expiresAt: task.expiresAt
   }
@@ -59,13 +61,14 @@ export async function confirm(userId, id, { speciesId }) {
   const task = await prisma.recognitionTask.findUnique({ where: { id }, include: { media: true } })
   if (!task || task.userId !== userId) throw new AppError('识别任务不存在', 404)
   if (task.observationId) {
-    return prisma.observation.findUnique({ where: { id: task.observationId }, include: { species: true, mediaAssets: true } })
+    const existing = await prisma.observation.findUnique({ where: { id: task.observationId }, include: { species: true, mediaAssets: true } })
+    return serializeObservation(existing)
   }
   if (task.expiresAt < new Date()) throw new AppError('识别任务已过期', 410)
   if (task.status !== 'succeeded' && task.status !== 'confirmed') throw new AppError('识别尚未完成', 409)
   const species = await prisma.birdSpecies.findUnique({ where: { id: Number(speciesId) } })
   if (!species) throw new AppError('鸟种不存在', 404)
-  return prisma.$transaction(async (tx) => {
+  const observation = await prisma.$transaction(async (tx) => {
     const current = await tx.recognitionTask.findUnique({ where: { id } })
     if (current.observationId) return tx.observation.findUnique({ where: { id: current.observationId }, include: { species: true, mediaAssets: true } })
     const observation = await tx.observation.create({
@@ -80,4 +83,5 @@ export async function confirm(userId, id, { speciesId }) {
     })
     return tx.observation.findUnique({ where: { id: observation.id }, include: { species: true, mediaAssets: true } })
   })
+  return serializeObservation(observation)
 }

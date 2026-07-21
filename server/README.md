@@ -45,7 +45,7 @@ npm start      # 生产
 
 ### 3. MinIO 图片存储
 
-头像、识鸟上传和媒体预览依赖 MinIO。后端启动时会尝试创建 bucket；如果日志出现 `MinIO 未就绪（图片上传暂不可用）`，说明 MinIO 服务、端口或密钥还没有连通。
+头像、识鸟上传和私人日记图片依赖 MinIO。后端启动时会尝试创建 bucket；如果日志出现 `MinIO 未就绪（图片上传暂不可用）`，说明 MinIO 服务、端口或密钥还没有连通。
 
 本机 Windows 开发不默认依赖 Docker。可使用 Windows 版 `minio.exe` 启动本地对象存储，并让 `.env` 保持以下形态：
 
@@ -74,7 +74,16 @@ MINIO_BUCKET="birdora"
 
 如果脚本提示找不到 `minio.exe`，下载 Windows 版 MinIO 后放到 `server/bin/minio.exe`，或在当前 PowerShell 设置 `MINIO_EXE` 为完整路径。
 
-本地前端走 `127.0.0.1:3000` 时，图片读取由后端 `/api/media/public/:publicId` 代理，不需要让小程序直接访问 MinIO 控制台。
+本地前端走 `127.0.0.1:3000` 时，私人图片读取由后端 `/api/media/content/:publicId` 代理。该接口需要 JWT，并在数据库查询中校验媒体属于当前用户；旧路径 `/api/media/public/:publicId` 只作为需要相同鉴权的兼容别名。已绑定头像继续使用只公开读取已绑定头像的 `/api/media/:id/avatar`，小程序不需要直接访问 MinIO 控制台。
+
+### 私人手动日记图片
+
+手动日记图片采用草稿后原子绑定的两步流程，不允许客户端直接指定 `observationId`：
+
+1. 以鉴权 multipart 请求 `POST /api/media/upload`，字段 `purpose=diary-draft`、文件字段 `file`。单图最多 10MB，仅接受 JPG、PNG、WebP；服务端会真实解码、限制像素并统一重编码为 JPEG。草稿归当前用户所有，24 小时后过期。
+2. `POST /api/observations` 在原有日记字段外传 `mediaIds`（去重后最多 9 个）。服务端在同一数据库事务内校验所有媒体均为当前用户的、未过期、未绑定的 `diary-draft`，创建 `source=manual` 的私人日记并一次性绑定；任何一张不符合时整单回滚。
+
+日记响应中的 `mediaAssets[].contentUrl`、`url` 和兼容字段 `publicUrl` 都是稳定的后端路径，不是会过期的 MinIO 预签名 GET URL。客户端读取时必须携带 `Authorization: Bearer <jwt>`。删除日记会先在事务中把媒体标为待删除并移除日记，再清理对象和媒体行；对象存储临时失败时保留待删除媒体行，`npm run cleanup:recognition` 会安全重试过期/待删除媒体清理。
 
 ### 4. 微信登录配置
 
@@ -119,7 +128,7 @@ npm run test:e2e
 - 线上服务器 `.env` 至少需要配置 `WX_APPID`、`WX_APPSECRET`、`DATABASE_URL`、`JWT_SECRET`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`。
 - 生产启动会拒绝缺失或占位的 `DATABASE_URL`、`JWT_SECRET`、`WX_APPID`、`WX_APPSECRET`；`JWT_SECRET` 需使用至少 32 字符的随机值。
 - Nginx 反向代理时建议设置 `TRUST_PROXY=loopback`（生产默认值），并传递 `X-Forwarded-For`，以便 `/api/auth/wx-login` 的客户端限流正确生效。可用 `WX_CODE_TIMEOUT_MS`、`AUTH_RATE_LIMIT_WINDOW_MS`、`AUTH_RATE_LIMIT_MAX` 调整超时和限流。
-- 线上 `MINIO_ENDPOINT` 建议使用服务器内网地址或本机地址；小程序侧不要暴露 MinIO 内网地址，媒体访问优先走后端 `/api/media/public/:publicId`。
+- 线上 `MINIO_ENDPOINT` 建议使用服务器内网地址或本机地址；小程序侧不要暴露 MinIO 内网地址，私人媒体访问统一走需要 JWT 的后端 `/api/media/content/:publicId`。
 - 修改线上 `.env` 后重启 `birdora-api`。如果使用 systemd，可参考 `deploy/birdora-api.service`；如果使用 PM2，可参考 `deploy/ecosystem.config.cjs`。
 
 ### 数据库相关
@@ -140,7 +149,7 @@ npx prisma studio         # 可视化看库
 | 鸟种 | `GET /api/species` `GET /api/species/hot` `GET /api/species/:id` |
 | 观测 | `GET/POST /api/observations` `GET/PUT/DELETE /api/observations/:id` |
 | 待办 | `GET/POST /api/review-tasks` `PUT /api/review-tasks/:id` |
-| 媒体 | `POST /api/media/upload` `POST /api/media/presign` `POST /api/media` `GET /api/media/public/:publicId` `GET /api/media/:id/avatar` |
+| 媒体 | `POST /api/media/upload` `POST /api/media/presign` `POST /api/media` `GET /api/media/content/:publicId`（鉴权）`GET /api/media/public/:publicId`（鉴权兼容别名）`GET /api/media/:id/avatar` |
 | AI 识鸟 | `POST /api/recognitions` `GET /api/recognitions/:id` `POST /api/recognitions/:id/confirm` `POST /api/recognitions/:id/retry` |
 
 统一返回 `{ code, message, data }`，鉴权头 `Authorization: Bearer <jwt>`。

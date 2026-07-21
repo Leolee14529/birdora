@@ -39,6 +39,18 @@ describe('用户资料服务', () => {
     })
 
     const call = prisma.user.update.mock.calls[0][0]
+    expect(prisma.mediaAsset.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 9,
+        userId: 1,
+        type: 'image',
+        purpose: { in: ['avatar-draft', 'avatar', 'general'] },
+        observationId: null,
+        postId: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }]
+      },
+      select: { id: true }
+    })
     expect(call.data.publicId).toBe('观鸟 Case')
     expect(call.data.publicIdKey).toBe('观鸟 case')
     expect(call.data.birthday).toEqual(new Date('1995-05-20T00:00:00.000Z'))

@@ -84,7 +84,15 @@ export async function updateProfile(userId, patch) {
   if (data.birthday !== undefined) data.birthday = parseProfileDate(data.birthday, '生日')
   if (data.avatarMediaId) {
     const media = await prisma.mediaAsset.findFirst({
-      where: { id: data.avatarMediaId, userId, type: 'image' },
+      where: {
+        id: data.avatarMediaId,
+        userId,
+        type: 'image',
+        purpose: { in: ['avatar-draft', 'avatar', 'general'] },
+        observationId: null,
+        postId: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }]
+      },
       select: { id: true }
     })
     if (!media) throw new AppError('头像图片不存在或不属于当前用户')
