@@ -144,9 +144,10 @@ Birdora 小程序承接网站的品牌视觉和内容层级，但不照搬网站
 - Dock 专项：四项 DOM 与中文文案正确，首页→识鸟、首页→日记、首页→我的、我的→首页实际点击通过；识鸟页只有 1 个选中态；
 - Dock 视觉：选中态已改为横向圆角长方形，内容区由 `112rpx` 压至 `76rpx`，同宽截图可见高度约减少 22%，iPhone 安全区保留；详见根目录 `design-qa.md`；
 - 百科 GUI 搜索“翠鸟”：返回“斑头大翠鸟”；
-- 生产只读冒烟（故障前）：`/health`、`/capabilities`、`/species/hot`、`/species?keyword=翠鸟` 返回 200；未认证 `/observations` 返回 401；
-- 微信官方 `code2Session` 使用本地凭据完成过一次成功换码，凭据值没有写入日志或仓库；
-- 生产真实登录未通过：`/auth/wx-login` 首次返回失败，随后生产域名和源站 `39.106.221.224:443` 均连续超时，SSH 直连和既有代理别名也停在 banner 阶段；因此没有继续上传 `1.2.0`，也没有宣称线上完成；
+- 生产 `/health` 已在 2026-07-21 23:16（Asia/Shanghai）恢复为 200；
+- 上传前真实登录门禁再次执行：本地 AppID/AppSecret 直连微信官方 `code2Session` 成功，凭据值没有写入日志或仓库；
+- 生产 `/auth/wx-login` 返回 HTTP 400 `invalid appsecret`，证明生产 `WX_APPSECRET` 与当前小程序凭据不一致；`/auth/me` 和私人 `/observations` 因无有效 JWT 未继续执行；
+- `guanniao` 与 `guanniao-proxy` 两条既有 SSH 通道均在认证前被远端关闭，当前没有带外云控制台权限修正 `.env` 并重启服务；因此没有上传 `1.2.0`，也没有宣称线上完成；
 - 旧版回滚验证：提交 `3a38801` 的小程序测试 2/2、服务端测试 29/29、HBuilderX 编译均通过。
 
 GUI 自动化报告保存在仓库本地忽略目录 `.tmp/gui-check/20260721-final/`，不提交截图和临时依赖。
@@ -170,7 +171,7 @@ GUI 自动化报告保存在仓库本地忽略目录 `.tmp/gui-check/20260721-fi
 - 已检查的回滚编译命令：`F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\CodexTemp\birdora-rollback-1.1.1-20260721\app --compile true --continue-on-error false`；
 - 已核对语法的开发版回滚上传命令：`F:\Desktop\微信web开发者工具\cli.bat upload --project F:\CodexTemp\birdora-rollback-1.1.1-20260721\app\unpackage\dist\dev\mp-weixin -v 1.2.1 -d "回滚到稳定提交 3a38801"`。该命令只在 `1.2.0` 已上传且冒烟失败时执行。
 
-当前部署状态：`1.2.0` 尚未上传。恢复生产 API 与 SSH 后，必须先重跑真实登录，再执行上传和开发版冒烟。
+当前部署状态：`1.2.0` 尚未上传。生产健康接口已恢复，但必须先由服务器负责人更正 `WX_APPSECRET`、重启 `birdora-api`，再重跑真实登录，随后才允许上传和执行开发版冒烟。
 
 ## 11. 后续事项
 
@@ -181,6 +182,7 @@ GUI 自动化报告保存在仓库本地忽略目录 `.tmp/gui-check/20260721-fi
 | 相册选择、上传、AI 推理全链路真机验收 | AI/测试负责人 | 真机权限、模型服务稳定、测试鸟图 |
 | 正式版提交微信审核并发布 | 小程序管理员 | 管理员权限、隐私指引与类目审核确认 |
 | 清理历史 Post/Favorite/Message 表 | 数据负责人 | 生产数据副本迁移验证和正式变更审批 |
-| 恢复 `39.106.221.224` 的 HTTPS 与 SSH 可用性 | 服务器/云平台管理员 | 阿里云控制台或其他带外管理权限；修复前不得上传新开发版 |
+| 更正生产 `WX_APPSECRET` 并重启 `birdora-api` | 服务器/云平台管理员 | 阿里云控制台或恢复 SSH；修改前备份 `.env`，修复前不得上传新开发版 |
+| 恢复 `39.106.221.224:22` 的 SSH 可用性 | 服务器/云平台管理员 | 安全组、sshd、Fail2ban 或云控制台带外检查 |
 
 正式审核前还必须把 `app/common/legalDocs.js` 中的占位联系邮箱替换为运营方确认的真实个人信息保护联系方式；该业务信息不能由开发者猜测。
