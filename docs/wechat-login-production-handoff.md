@@ -27,7 +27,7 @@
 git clone https://github.com/Leolee14529/birdora.git
 cd birdora
 git fetch origin
-TOOLING_COMMIT="TO_BE_FILLED_AFTER_TOOLING_COMMIT"
+TOOLING_COMMIT="3279c5421df1fca2e30afcf9e961d1c3ed03711a"
 RUNTIME_COMMIT="3a38801503f3bc646fff9cb1724cf579e1e23238"
 git switch --detach "$TOOLING_COMMIT"
 
@@ -54,7 +54,7 @@ Windows PowerShell 等价命令：
 git clone https://github.com/Leolee14529/birdora.git
 Set-Location birdora
 git fetch origin
-$ToolingCommit = 'TO_BE_FILLED_AFTER_TOOLING_COMMIT'
+$ToolingCommit = '3279c5421df1fca2e30afcf9e961d1c3ed03711a'
 $RuntimeCommit = '3a38801503f3bc646fff9cb1724cf579e1e23238'
 git switch --detach $ToolingCommit
 if ((git rev-parse HEAD) -ne $ToolingCommit) { throw 'tooling commit mismatch' }
