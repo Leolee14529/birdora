@@ -93,6 +93,25 @@ WX_APPSECRET="不要提交到 GitHub 的真实密钥"
 npm test
 ```
 
+默认测试不会连接数据库。数据库端到端测试只允许通过回环地址连接隔离的测试库副本，并要求库名和最小权限角色包含 `test`、`e2e` 或 `ci` 独立标识。专用角色只能获得现有测试表/序列所需的 DML 权限，不能是超级用户，不能复制、绕过行级安全、创建角色/数据库/schema/数据库对象，不能拥有 `public` 对象，也不能继承上述高权限角色。首次运行前，由测试库管理员为该副本设置一个环境专属的数据库注释哨兵（示例值必须换成当前环境自己的随机标识）：
+
+```sql
+COMMENT ON DATABASE birdora_e2e IS 'birdora-e2e:local-copy-20260722-a1b2c3d4';
+```
+
+随后同时显式确认开关、精确库名、专用角色和哨兵：
+
+```powershell
+$env:BIRDORA_E2E_ALLOW_DB='true'
+$env:BIRDORA_E2E_DB_NAME='birdora_e2e'
+$env:BIRDORA_E2E_DB_USER='birdora_e2e'
+$env:BIRDORA_E2E_DB_SENTINEL='local-copy-20260722-a1b2c3d4'
+$env:DATABASE_URL='postgresql://birdora_e2e:密码@127.0.0.1:5432/birdora_e2e'
+npm run test:e2e
+```
+
+`DATABASE_URL` 不允许查询参数或片段，避免 `host`、`hostaddr`、`schema` 等参数绕过已校验目标；远端副本需先用受控隧道映射到回环地址。脚本会先校验配置，再只连接数据库读取当前库名、角色、`public` schema、服务器地址、端口、角色权限和数据库注释；全部与预期一致后才加载应用并允许清理/写入。E2E 会在开始前和结束后清理其两个 `.invalid` 固定测试账号，逐项复核无残留后才断开连接。禁止为生产库设置测试哨兵，禁止使用生产角色，禁止直接或经隧道指向生产数据库。
+
 ## 线上配置要点
 
 - 这台电脑不要直接 SSH 线上服务器；线上部署和环境变量修改由另一台 Mac 完成。

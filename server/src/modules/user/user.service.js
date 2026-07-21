@@ -8,24 +8,25 @@ const nullableText = (max) => z.union([z.string().trim().max(max), z.null()])
 const profilePatchSchema = z.object({
   publicId: z.string(),
   nickname: z.string().trim().min(1).max(30),
-  level: z.number().int().min(1).max(999),
   gender: z.union([z.enum(['男', '女', '保密']), z.null()]),
   birthday: z.union([z.string(), z.null()]),
   region: nullableText(100),
   signature: nullableText(100),
-  joinedAt: z.string(),
   avatarMediaId: z.union([z.number().int().positive(), z.null()])
 }).strict().partial()
+
+const readOnlyProfileFields = {
+  level: '等级由系统维护，不能修改',
+  joinedAt: '加入时间由系统维护，不能修改'
+}
 
 const validationMessages = {
   publicId: '公开 ID 格式不正确',
   nickname: '昵称需要 1–30 个字符',
-  level: '等级需要是 1–999 的整数',
   gender: '性别选项不正确',
   birthday: '生日格式不正确',
   region: '地区最多 100 个字符',
   signature: '个性签名最多 100 个字符',
-  joinedAt: '加入时间格式不正确',
   avatarMediaId: '头像媒体编号不正确'
 }
 
@@ -66,6 +67,12 @@ export async function getProfile(userId) {
 }
 
 export async function updateProfile(userId, patch) {
+  if (patch && typeof patch === 'object') {
+    for (const [field, message] of Object.entries(readOnlyProfileFields)) {
+      if (Object.prototype.hasOwnProperty.call(patch, field)) throw new AppError(message)
+    }
+  }
+
   const parsed = profilePatchSchema.safeParse(patch)
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path?.[0]
@@ -75,7 +82,6 @@ export async function updateProfile(userId, patch) {
 
   if (data.publicId !== undefined) Object.assign(data, normalizePublicId(data.publicId))
   if (data.birthday !== undefined) data.birthday = parseProfileDate(data.birthday, '生日')
-  if (data.joinedAt !== undefined) data.joinedAt = parseProfileDate(data.joinedAt, '加入时间')
   if (data.avatarMediaId) {
     const media = await prisma.mediaAsset.findFirst({
       where: { id: data.avatarMediaId, userId, type: 'image' },

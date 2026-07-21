@@ -1,11 +1,40 @@
+import 'dotenv/config'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import request from 'supertest'
-import { createApp } from '../src/app.js'
-import prisma from '../src/db/prisma.js'
+import {
+  assertE2eDatabaseSafety,
+  verifyConnectedE2eDatabase
+} from './helpers/e2e-database-guard.js'
+import {
+  assertTestUsersAbsent,
+  cleanupTestUsersAndDisconnect,
+  removeAllTestUsers
+} from './helpers/e2e-cleanup.js'
+
+if (process.env.BIRDORA_E2E_PREFLIGHT_PASSED !== 'true') {
+  throw new Error('Refusing database E2E: run npm run test:e2e so the independent preflight executes first')
+}
+
+const e2eTarget = assertE2eDatabaseSafety({
+  optIn: process.env.BIRDORA_E2E_ALLOW_DB,
+  databaseUrl: process.env.DATABASE_URL,
+  expectedDatabaseName: process.env.BIRDORA_E2E_DB_NAME,
+  expectedDatabaseUser: process.env.BIRDORA_E2E_DB_USER,
+  expectedSentinel: process.env.BIRDORA_E2E_DB_SENTINEL
+})
+
+const { default: prisma } = await import('../src/db/prisma.js')
+try {
+  await verifyConnectedE2eDatabase(prisma, e2eTarget)
+} catch (error) {
+  await prisma.$disconnect().catch(() => {})
+  throw error
+}
+const { createApp } = await import('../src/app.js')
 
 const app = createApp()
-const TEST_EMAIL = 'e2e@birdora.com'
-const TEST_EMAIL_2 = 'e2e-profile-2@birdora.com'
+const TEST_EMAIL = 'e2e-primary@birdora.invalid'
+const TEST_EMAIL_2 = 'e2e-secondary@birdora.invalid'
 
 let token
 let speciesId
@@ -13,26 +42,15 @@ let obsId
 let secondToken
 let avatarMediaId
 
-async function removeTestUser(email) {
-  const u = await prisma.user.findFirst({ where: { email } })
-  if (!u) return
-  await prisma.user.update({ where: { id: u.id }, data: { avatarMediaId: null } })
-  await prisma.recognitionTask.deleteMany({ where: { userId: u.id } })
-  await prisma.reviewTask.deleteMany({ where: { userId: u.id } })
-  await prisma.observation.deleteMany({ where: { userId: u.id } })
-  await prisma.mediaAsset.deleteMany({ where: { userId: u.id } })
-  await prisma.user.delete({ where: { id: u.id } })
-}
-
 describe('API 端到端（连真库）', () => {
   beforeAll(async () => {
     // 清理上次测试残留，保证可重复运行
-    await removeTestUser(TEST_EMAIL)
-    await removeTestUser(TEST_EMAIL_2)
+    await removeAllTestUsers(prisma, [TEST_EMAIL, TEST_EMAIL_2])
+    await assertTestUsersAbsent(prisma, [TEST_EMAIL, TEST_EMAIL_2])
   })
 
   afterAll(async () => {
-    await prisma.$disconnect()
+    await cleanupTestUsersAndDisconnect(prisma, [TEST_EMAIL, TEST_EMAIL_2])
   })
 
   it('GET /api/species 能搜到翠鸟', async () => {
@@ -75,45 +93,63 @@ describe('API 端到端（连真库）', () => {
     expect(res.status).toBe(401)
   })
 
-  it('PUT /api/users/me 可更新全部可编辑资料', async () => {
+  it('PUT /api/users/me 只更新客户端可编辑资料', async () => {
+    const before = await request(app).get('/api/users/me').set('Authorization', `Bearer ${token}`)
     const res = await request(app)
       .put('/api/users/me')
       .set('Authorization', `Bearer ${token}`)
       .send({
         publicId: '观鸟 测试号',
         nickname: '测试观鸟人',
-        level: 12,
         gender: '保密',
         birthday: '1995-05-20',
         region: '广东省 深圳市 南山区',
-        signature: '记录每一次相遇',
-        joinedAt: '2023-03-15'
+        signature: '记录每一次相遇'
       })
     expect(res.status).toBe(200)
     expect(res.body.data).toMatchObject({
       publicId: '观鸟 测试号',
       nickname: '测试观鸟人',
-      level: 12,
       gender: '保密',
       region: '广东省 深圳市 南山区',
       signature: '记录每一次相遇'
     })
+    expect(res.body.data.level).toBe(before.body.data.level)
+    expect(res.body.data.joinedAt).toBe(before.body.data.joinedAt)
     expect(res.body.data.passwordHash).toBeUndefined()
     expect(res.body.data.publicIdKey).toBeUndefined()
   })
 
-  it('PUT /api/users/me 拒绝非法资料', async () => {
-    const invalidLevel = await request(app)
-      .put('/api/users/me')
+  it('PUT /api/users/me 拒绝修改系统只读资料和非法资料', async () => {
+    const beforeReadOnlyPatch = await request(app)
+      .get('/api/users/me')
       .set('Authorization', `Bearer ${token}`)
-      .send({ level: 0 })
-    expect(invalidLevel.status).toBe(400)
 
-    const futureDate = await request(app)
+    const readOnlyLevel = await request(app)
       .put('/api/users/me')
       .set('Authorization', `Bearer ${token}`)
-      .send({ joinedAt: '2999-01-01' })
-    expect(futureDate.status).toBe(400)
+      .send({ level: 12 })
+    expect(readOnlyLevel.status).toBe(400)
+
+    const readOnlyJoinedAt = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ joinedAt: '2023-03-15' })
+    expect(readOnlyJoinedAt.status).toBe(400)
+
+    const mixedReadOnlyPatch = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nickname: '不应写入', level: null, joinedAt: null })
+    expect(mixedReadOnlyPatch.status).toBe(400)
+    expect(mixedReadOnlyPatch.body).toMatchObject({ code: 400, message: '等级由系统维护，不能修改' })
+
+    const unchanged = await request(app).get('/api/users/me').set('Authorization', `Bearer ${token}`)
+    expect(unchanged.body.data).toMatchObject({
+      nickname: beforeReadOnlyPatch.body.data.nickname,
+      level: beforeReadOnlyPatch.body.data.level
+    })
+    expect(unchanged.body.data.joinedAt).toBe(beforeReadOnlyPatch.body.data.joinedAt)
 
     const invalidGender = await request(app)
       .put('/api/users/me')

@@ -19,7 +19,7 @@ describe('用户资料服务', () => {
     vi.clearAllMocks()
   })
 
-  it('校验并映射全部可编辑字段', async () => {
+  it('校验并映射全部客户端可编辑字段', async () => {
     prisma.mediaAsset.findFirst.mockResolvedValue({ id: 9 })
     prisma.user.update.mockImplementation(async ({ data }) => ({
       id: 1,
@@ -31,12 +31,10 @@ describe('用户资料服务', () => {
     const result = await updateProfile(1, {
       publicId: '  观鸟 Case  ',
       nickname: '观鸟人',
-      level: 12,
       gender: '保密',
       birthday: '1995-05-20',
       region: '广东省 深圳市 南山区',
       signature: '记录自然',
-      joinedAt: '2023-03-15',
       avatarMediaId: 9
     })
 
@@ -44,7 +42,6 @@ describe('用户资料服务', () => {
     expect(call.data.publicId).toBe('观鸟 Case')
     expect(call.data.publicIdKey).toBe('观鸟 case')
     expect(call.data.birthday).toEqual(new Date('1995-05-20T00:00:00.000Z'))
-    expect(call.data.joinedAt).toEqual(new Date('2023-03-15T00:00:00.000Z'))
     expect(result.avatarUrl).toBe('/media/9/avatar')
     expect(result.passwordHash).toBeUndefined()
     expect(result.publicIdKey).toBeUndefined()
@@ -52,13 +49,22 @@ describe('用户资料服务', () => {
   })
 
   it.each([
-    [{ level: 0 }, '等级需要是 1–999 的整数'],
+    [{ level: 12 }, '等级由系统维护，不能修改'],
+    [{ joinedAt: '2023-03-15' }, '加入时间由系统维护，不能修改'],
     [{ gender: '其他' }, '性别选项不正确'],
     [{ nickname: '' }, '昵称需要 1–30 个字符'],
-    [{ publicId: 'x' }, '公开 ID 必须为 2–20 个可见字符'],
-    [{ joinedAt: '2999-01-01' }, '加入时间不能晚于今天']
+    [{ publicId: 'x' }, '公开 ID 必须为 2–20 个可见字符']
   ])('拒绝非法资料 %#', async (patch, message) => {
     await expect(updateProfile(1, patch)).rejects.toMatchObject({ message, status: 400 })
+    expect(prisma.user.update).not.toHaveBeenCalled()
+  })
+
+  it('含只读字段的混合补丁整包原子拒绝', async () => {
+    await expect(updateProfile(1, {
+      nickname: '不应写入',
+      level: null,
+      joinedAt: null
+    })).rejects.toMatchObject({ message: '等级由系统维护，不能修改', status: 400 })
     expect(prisma.user.update).not.toHaveBeenCalled()
   })
 
