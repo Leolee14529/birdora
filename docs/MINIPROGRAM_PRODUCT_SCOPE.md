@@ -150,7 +150,7 @@ Birdora 小程序承接网站的品牌视觉和内容层级，但不照搬网站
 - 前端 Node 合约测试：10/10 通过，其中 4 条新增“我的”页专项合约锁定五条路由、无社交边界、统一图标、真实头像兜底、资料同步顺序和主入口跳转策略；
 - 后端 Vitest：7 个测试文件、29 个测试通过；
 - HBuilderX 5.07：微信小程序编译成功；
-- 微信开发者工具 Stable `2.01.2510290` / WeChatLib `3.15.3`：首页、百科、访客日记、“我的”、访客识别五个目标逐路由通过，关键选择器存在，0 exception；自动化切换 webview 时产生 1 条 `routeDone with a webviewId ... is not found` 控制台事件，但实际目标路径、选择器和交互断言全部通过；
+- 微信开发者工具 Stable `2.01.2510290` / WeChatLib `3.15.3`：在隔离 worktree `F:\CodexTemp\birdora-profile-verify-20260722` 的提交 `0489b57` 上，首页、百科、访客日记、“我的”、访客识别五个目标逐路由通过，关键选择器、Dock 遮挡检查和“个人信息”真实跳转全部通过，0 exception、0 console event；
 - Dock 专项：四项 DOM 与中文文案正确，首页→识鸟、首页→日记、首页→我的、我的→首页实际点击通过；识鸟页只有 1 个选中态；
 - Dock 视觉：选中态已改为横向圆角长方形，内容区由 `112rpx` 压至 `76rpx`，同宽截图可见高度约减少 22%，iPhone 安全区保留；详见根目录 `design-qa.md`；
 - “我的”页专项：HBuilderX 编译成功；微信开发者工具 iPhone 12/13 下资料卡、两组菜单、5 行入口和 Dock 均渲染成功，实际点击“个人信息”进入 `subpackages/profile/info/index`，0 runtime exception；首页/“我的”同尺寸对照图确认背景、玻璃卡片、英文 kicker、森林绿和暖金层级一致；
@@ -162,7 +162,7 @@ Birdora 小程序承接网站的品牌视觉和内容层级，但不照搬网站
 - `guanniao` 与 `guanniao-proxy` 两条既有 SSH 通道均在认证前被远端关闭，当前没有带外云控制台权限修正 `.env` 并重启服务；因此没有上传 `1.2.0`，也没有宣称线上完成；
 - 旧版回滚验证：提交 `3a38801` 的小程序测试 2/2、服务端测试 29/29、HBuilderX 编译均通过。
 
-GUI 自动化报告保存在仓库本地忽略目录 `.tmp/gui-check/20260721-final/`；“我的”页修改前、最终截图、首页同屏对照与专项报告保存在 `.tmp/gui-check/20260722-profile-redesign/`。这些证据目录不提交截图和临时依赖。
+GUI 自动化报告保存在仓库本地忽略目录 `.tmp/gui-check/20260721-final/`；“我的”页修改前、最终截图、首页同屏对照与专项报告保存在 `.tmp/gui-check/20260722-profile-redesign/`，最终隔离验证报告为 `clean-commit-full-smoke/report.json`。这些证据目录不提交截图和临时依赖。
 
 ## 10. 发布与回滚
 
