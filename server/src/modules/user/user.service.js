@@ -9,7 +9,6 @@ import {
 } from '../media/media.service.js'
 import {
   ACCOUNT_TOMBSTONE_PREFIX,
-  purgeAccountTombstone,
   sweepAccountData
 } from './accountDeletion.cleanup.js'
 import {
@@ -183,7 +182,7 @@ export async function deleteAccount(userId, { password } = {}) {
       throw new AppError('账号状态已变更，请重试', 409)
     }
 
-    await sweepAccountData(tx, userId)
+    await sweepAccountData(tx, userId, { databaseNow: locked.databaseNow })
     await tx.user.update({
       where: { id: userId },
       data: {
@@ -204,20 +203,20 @@ export async function deleteAccount(userId, { password } = {}) {
     })
   })
 
-  let cleanup
+  let mediaCleanupPending
   try {
-    cleanup = await purgeAccountTombstone(userId)
+    mediaCleanupPending = await prisma.mediaAsset.count({ where: { userId } })
   } catch (error) {
-    // 身份已在上面事务中撤销；后续故障交给持久化 cron，不返回无法重试的 500。
-    console.error('[ACCOUNT_TOMBSTONE_PURGE_DEFERRED]', { name: error?.name || 'Error' })
-    cleanup = { finalized: false, pending: null }
+    console.error('[ACCOUNT_TOMBSTONE_COUNT_DEFERRED]', { name: error?.name || 'Error' })
+    mediaCleanupPending = null
   }
+  // HTTP 请求只提交身份 tombstone；对象 I/O 由带全局锁和预算的 cron 完成。
   return {
     deletionAccepted: true,
-    deleted: cleanup.finalized,
-    cleanupPending: !cleanup.finalized,
-    mediaCleanupPending: cleanup.pending,
-    storageErasureComplete: cleanup.finalized
+    deleted: false,
+    cleanupPending: true,
+    mediaCleanupPending,
+    storageErasureComplete: false
   }
 }
 

@@ -32,6 +32,7 @@ export const config = {
   port: positiveInteger(process.env.PORT, 3000),
   host: process.env.HOST || '127.0.0.1',
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY || (nodeEnv === 'production' ? 'loopback' : '')),
+  maintenanceMode: process.env.BIRDORA_MAINTENANCE_MODE === 'true',
   databaseUrl: process.env.DATABASE_URL || '',
   jwtSecret: process.env.JWT_SECRET || 'change-me',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
@@ -58,7 +59,10 @@ export const config = {
     accessKey: process.env.MINIO_ACCESS_KEY || 'minioadmin',
     secretKey: process.env.MINIO_SECRET_KEY || 'minioadmin',
     bucket: process.env.MINIO_BUCKET || 'birdora',
-    requestTimeoutMs: positiveInteger(process.env.MINIO_REQUEST_TIMEOUT_MS, 60_000)
+    requestTimeoutMs: positiveInteger(process.env.MINIO_REQUEST_TIMEOUT_MS, 60_000),
+    // 只能在生产副本/对象版本审计完成后由运维显式开启。false 时账号
+    // tombstone fail closed，不删除对象指针也不声称 storage erasure。
+    erasureVerified: process.env.MINIO_ERASURE_VERIFIED === 'true'
   }
 }
 

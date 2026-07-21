@@ -11,7 +11,10 @@ export const create = asyncHandler(async (req, res) => {
 })
 
 export const upload = asyncHandler(async (req, res) => {
-  req.markConcurrencyWorkStarted?.()
+  if (req.markConcurrencyWorkStarted?.() === false || req.isConcurrencyRequestCanceled?.()) {
+    req.releaseConcurrencySlot?.()
+    return
+  }
   let result
   try {
     result = await service.upload(req.userId, req.file, req.body?.purpose)

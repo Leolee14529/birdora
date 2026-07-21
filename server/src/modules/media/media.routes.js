@@ -31,14 +31,24 @@ const mediaUploadRateLimit = createRateLimit({
   keyGenerator: (req) => `user:${req.userId}`
 })
 
+export function handleUploadParseResult(req, error, next) {
+  if (req.isConcurrencyRequestCanceled?.() || req.aborted === true) {
+    req.releaseConcurrencySlot?.()
+    return
+  }
+  if (!error) return next()
+  if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+    return next(new AppError('图片不能超过 10MB', 413))
+  }
+  if (error instanceof multer.MulterError) return next(new AppError('图片上传格式不正确', 400))
+  return next(error)
+}
+
 function uploadSingleImage(req, res, next) {
   upload.single('file')(req, res, (error) => {
-    if (!error) return next()
-    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-      return next(new AppError('图片不能超过 10MB', 413))
-    }
-    if (error instanceof multer.MulterError) return next(new AppError('图片上传格式不正确', 400))
-    return next(error)
+    // 防御未来 Multer/中间件时序变化：已断开的请求不能在 slot 释放后
+    // 继续进入 Sharp/MinIO 重活。
+    handleUploadParseResult(req, error, next)
   })
 }
 

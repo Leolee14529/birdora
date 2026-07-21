@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
+import config from '../../config/index.js'
 import {
   minioClient,
   BUCKET,
-  ensureBucket,
-  MINIO_REQUEST_TIMEOUT_MS
+  ensureBucket
 } from '../../db/minio.js'
 import prisma from '../../db/prisma.js'
 import { AppError } from '../../utils/appError.js'
@@ -15,8 +15,6 @@ const MAX_IMAGE_PIXELS = 12_000_000
 const MAX_MEDIA_ASSETS_PER_USER = 500
 const MAX_MEDIA_BYTES_PER_USER = 2 * 1024 * 1024 * 1024
 const PRIVATE_MEDIA_TTL_MS = 24 * 60 * 60 * 1000
-const UPLOAD_STAGE_LEASE_MS = Math.max(5 * 60 * 1000, MINIO_REQUEST_TIMEOUT_MS + 60 * 1000)
-const UPLOAD_STAGE_HEARTBEAT_MS = 30 * 1000
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const ALLOWED_DECODED_FORMATS = new Set(['jpeg', 'png', 'webp'])
 const MULTIPART_PURPOSES = new Set(['recognition', 'diary-draft', 'avatar-draft'])
@@ -29,6 +27,14 @@ export const EXPIRY_DELETE_PENDING_PURPOSE = 'expiry-delete-pending'
 export const RECOGNITION_TASK_PURPOSE = 'recognition-task'
 export const MEDIA_UPLOAD_STAGED_PURPOSE = 'upload-staged'
 export const OBJECT_DELETE_CLAIMED_PURPOSE = 'object-delete-claimed'
+
+const AUTOMATIC_DELETE_PURPOSES = new Set([
+  MEDIA_DELETE_PENDING_PURPOSE,
+  ACCOUNT_DELETE_PENDING_PURPOSE,
+  AVATAR_DELETE_PENDING_PURPOSE,
+  EXPIRY_DELETE_PENDING_PURPOSE,
+  OBJECT_DELETE_CLAIMED_PURPOSE
+])
 
 const NON_READABLE_PURPOSES = [
   MEDIA_DELETE_PENDING_PURPOSE,
@@ -90,30 +96,15 @@ function assertImageType(mimeType) {
   }
 }
 
-function expiresInOneDay() {
-  return new Date(Date.now() + PRIVATE_MEDIA_TTL_MS)
-}
-
-function uploadLeaseExpiry() {
-  return new Date(Date.now() + UPLOAD_STAGE_LEASE_MS)
-}
-
-function startUploadLeaseHeartbeat(userId, mediaId) {
-  const timer = setInterval(() => {
-    prisma.mediaAsset.updateMany({
-      where: { id: mediaId, userId, purpose: MEDIA_UPLOAD_STAGED_PURPOSE },
-      data: { expiresAt: uploadLeaseExpiry() }
-    }).catch((error) => {
-      console.error('[MEDIA_UPLOAD_LEASE_REFRESH_FAILED]', { name: error?.name || 'Error' })
-    })
-  }, UPLOAD_STAGE_HEARTBEAT_MS)
-  timer.unref?.()
-  return () => clearInterval(timer)
+function expiresInOneDay(databaseNow) {
+  const epoch = databaseNow instanceof Date ? databaseNow.getTime() : Number.NaN
+  if (!Number.isFinite(epoch)) throw new AppError('数据库时间不可用，请稍后重试', 503)
+  return new Date(epoch + PRIVATE_MEDIA_TTL_MS)
 }
 
 async function persistSanitizedImage(userId, purpose, buffer) {
   await ensureBucket()
-  const objectKey = `${userId}/${purpose}/${Date.now()}-${randomUUID().slice(0, 8)}.jpg`
+  const objectKey = `${userId}/${purpose}/${randomUUID()}.jpg`
   const staged = await prisma.$transaction(async (tx) => {
     await lockActiveUser(tx, userId)
     // user 行锁让同账号并发上传的配额检查与 staged 创建线性化。
@@ -134,14 +125,16 @@ async function persistSanitizedImage(userId, purpose, buffer) {
         objectKey,
         type: 'image',
         purpose: MEDIA_UPLOAD_STAGED_PURPOSE,
-        expiresAt: uploadLeaseExpiry(),
+        // upload-staged 是跨 PostgreSQL/MinIO 的 durable writer marker，不能
+        // 依赖租约自动删除。只有 drain/kill writer 并撤销旧写凭据后的专用
+        // reconcile 才能移除。
+        expiresAt: null,
         mimeType: 'image/jpeg',
         size: buffer.length
       }
     })
   })
 
-  const stopHeartbeat = startUploadLeaseHeartbeat(userId, staged.id)
   try {
     await minioClient.putObject(
       BUCKET,
@@ -152,18 +145,19 @@ async function persistSanitizedImage(userId, purpose, buffer) {
     )
 
     const media = await prisma.$transaction(async (tx) => {
-      await lockActiveUser(tx, userId)
+      const activeUser = await lockActiveUser(tx, userId)
       const activated = await tx.mediaAsset.updateMany({
         where: {
           id: staged.id,
           userId,
+          objectKey,
           purpose: MEDIA_UPLOAD_STAGED_PURPOSE,
           observationId: null,
           postId: null,
           avatarFor: null,
-          expiresAt: { gt: new Date() }
+          expiresAt: null
         },
-        data: { purpose, expiresAt: expiresInOneDay() }
+        data: { purpose, expiresAt: expiresInOneDay(activeUser.databaseNow) }
       })
       if (activated.count !== 1) throw new AppError('上传任务已失效，请重试', 409)
       const activatedMedia = await tx.mediaAsset.findUnique({ where: { id: staged.id } })
@@ -172,32 +166,14 @@ async function persistSanitizedImage(userId, purpose, buffer) {
     })
     return serializeMedia(media)
   } catch (error) {
-    try {
-      // putObject 的网络请求有硬超时。失败后仍不立刻删除指针：把 staged
-      // 租约延长到硬超时之外，由 cron 在宽限期后幂等删除对象再删行。
-      // 这样即便请求恰好在失败边界完成，也不会出现无数据库指针的对象。
-      await prisma.mediaAsset.updateMany({
-        where: {
-          id: staged.id,
-          userId,
-          purpose: MEDIA_UPLOAD_STAGED_PURPOSE,
-          observationId: null,
-          postId: null,
-          avatarFor: null
-        },
-        data: { expiresAt: uploadLeaseExpiry() }
-      })
-    } catch {
-      // 原始 staged 行仍保留完整 objectKey 和初始租约，cron 可在重启后重试。
-      console.error('[MEDIA_STAGED_LEASE_REFRESH_FAILED]', { mediaId: staged.id })
-    }
+    // 不删除、不改写 staged marker。即使 writer 被 SIGSTOP 任意久后恢复，
+    // 迟到 PUT 仍有数据库指针；账号 tombstone 会令条件激活失败。
     throw error
-  } finally {
-    stopHeartbeat()
   }
 }
 
 export async function upload(userId, file, purpose) {
+  if (config.maintenanceMode) throw new AppError('系统维护中，请稍后重试', 503)
   if (!MULTIPART_PURPOSES.has(purpose)) throw new AppError('媒体用途不受支持', 400)
   if (!file?.buffer) throw new AppError('请选择图片', 400)
   assertImageType(file.mimetype)
@@ -232,7 +208,7 @@ export async function getPrivateContent(userId, publicId) {
   return { stream, mimeType: media.mimeType, size: media.size }
 }
 
-export async function deleteObject(objectKey) {
+async function deleteObject(objectKey) {
   await minioClient.removeObject(BUCKET, objectKey)
 }
 
@@ -240,21 +216,44 @@ export async function deleteObject(objectKey) {
 // PostgreSQL advisory lock：若还有其他引用，只删当前行；仅最后一个引用
 // 会被短事务改为唯一 claimed 状态，再在事务外删对象，避免长事务超时。
 export async function purgeClaimedMedia(item, claimWhere, { beforeDelete } = {}) {
+  // 正向 exact-purpose allowlist：拒绝 Prisma `{ in/not/notIn }` 等宽条件，
+  // 使普通入口不可能在未来误包含 upload-staged。
+  if (typeof claimWhere?.purpose !== 'string'
+    || !AUTOMATIC_DELETE_PURPOSES.has(claimWhere.purpose)) {
+    throw new AppError('媒体清理状态不受支持', 409)
+  }
   const claimedUntil = new Date(Date.now() + 5 * 60 * 1000)
   const prepared = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${item.objectKey}, 0))`
-    const exactWhere = {
-      id: item.id,
-      objectKey: item.objectKey,
-      ...claimWhere
-    }
-    const current = await tx.mediaAsset.findFirst({ where: exactWhere, select: { id: true } })
+    const exactWhere = { ...claimWhere, id: item.id, objectKey: item.objectKey }
+    const current = await tx.mediaAsset.findFirst({
+      where: exactWhere,
+      select: { id: true, userId: true }
+    })
     if (!current) return { removed: false, objectDeleted: false }
 
-    const otherReferences = await tx.mediaAsset.count({
-      where: { objectKey: item.objectKey, id: { not: item.id } }
+    const crossOwnerReference = await tx.mediaAsset.findFirst({
+      where: {
+        objectKey: item.objectKey,
+        id: { not: item.id },
+        userId: { not: current.userId }
+      },
+      select: { id: true, userId: true }
     })
-    if (otherReferences > 0) {
+    if (crossOwnerReference) {
+      // 历史跨 owner 重复键的内容归属不可证明。保留当前指针并 fail
+      // closed，必须在生产副本审计后人工处理。
+      throw new AppError('跨账号媒体对象冲突，已停止自动清理', 409)
+    }
+    const sameOwnerReference = await tx.mediaAsset.findFirst({
+      where: {
+        objectKey: item.objectKey,
+        id: { not: item.id },
+        userId: current.userId
+      },
+      select: { id: true }
+    })
+    if (sameOwnerReference) {
       if (beforeDelete) await beforeDelete(tx)
       const deleted = await tx.mediaAsset.deleteMany({ where: exactWhere })
       if (deleted.count !== 1) throw new AppError('媒体清理状态已变更', 409)
@@ -292,10 +291,19 @@ export async function purgeClaimedMedia(item, claimWhere, { beforeDelete } = {})
   }
 }
 
-export async function purgePendingMedia(items, purpose = MEDIA_DELETE_PENDING_PURPOSE) {
+export async function purgePendingMedia(
+  items,
+  purpose = MEDIA_DELETE_PENDING_PURPOSE,
+  { maxItems = items.length, deadlineAt = Infinity } = {}
+) {
+  if (typeof purpose !== 'string' || !AUTOMATIC_DELETE_PURPOSES.has(purpose)) {
+    throw new AppError('媒体清理状态不受支持', 409)
+  }
   let removed = 0
   let failed = 0
-  for (const item of items) {
+  const boundedItems = items.slice(0, Math.max(0, Number(maxItems) || 0))
+  for (const item of boundedItems) {
+    if (Date.now() >= deadlineAt) break
     try {
       const result = await purgeClaimedMedia(item, {
         id: item.id,

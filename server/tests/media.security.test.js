@@ -32,7 +32,9 @@ vi.mock('../src/db/minio.js', () => minio)
 import {
   create as registerUploadedMedia,
   getPrivateContent,
+  MEDIA_UPLOAD_STAGED_PURPOSE,
   presign,
+  purgeClaimedMedia,
   purgePendingMedia,
   upload
 } from '../src/modules/media/media.service.js'
@@ -70,16 +72,15 @@ describe('私人媒体安全边界', () => {
       id: 7,
       publicIdKey: 'birdora-7',
       passwordHash: 'hash',
-      avatarMediaId: null
+      avatarMediaId: null,
+      databaseNow: new Date('2026-07-22T00:00:00.000Z')
     }])
   })
 
-  it('草稿上传会真实解码、转为 JPEG、限制像素并设置 24 小时过期', async () => {
+  it('草稿上传会先持久化不可自动删除的 marker，再真实解码并设置 24 小时过期', async () => {
     const input = await sharp({
       create: { width: 8, height: 6, channels: 3, background: '#2f6b50' }
     }).png().toBuffer()
-    const before = Date.now()
-
     const result = await upload(7, {
       buffer: input,
       mimetype: 'image/png',
@@ -88,7 +89,7 @@ describe('私人媒体安全边界', () => {
 
     const put = minio.minioClient.putObject.mock.calls[0]
     expect(put[0]).toBe('birdora-test')
-    expect(put[1]).toMatch(/^7\/diary-draft\//)
+    expect(put[1]).toMatch(/^7\/diary-draft\/[0-9a-f-]{36}[.]jpg$/)
     expect(put[4]).toEqual({ 'Content-Type': 'image/jpeg' })
     expect((await sharp(put[2]).metadata()).format).toBe('jpeg')
     const createData = prisma.mediaAsset.create.mock.calls[0][0].data
@@ -96,17 +97,22 @@ describe('私人媒体安全边界', () => {
       userId: 7,
       type: 'image',
       purpose: 'upload-staged',
+      expiresAt: null,
       mimeType: 'image/jpeg'
     })
     const activateCall = prisma.mediaAsset.updateMany.mock.calls[0][0]
     expect(activateCall).toEqual({
-      where: expect.objectContaining({ id: 31, userId: 7, purpose: 'upload-staged' }),
+      where: expect.objectContaining({
+        id: 31,
+        userId: 7,
+        objectKey: createData.objectKey,
+        purpose: 'upload-staged',
+        expiresAt: null
+      }),
       data: { purpose: 'diary-draft', expiresAt: expect.any(Date) }
     })
-    expect(createData.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 5 * 60 * 1000 - 1000)
-    expect(activateCall.data.expiresAt.getTime()).toBeGreaterThanOrEqual(
-      before + 24 * 60 * 60 * 1000 - 1000
-    )
+    expect(createData.expiresAt).toBeNull()
+    expect(activateCall.data.expiresAt.toISOString()).toBe('2026-07-23T00:00:00.000Z')
     expect(prisma.mediaAsset.create.mock.invocationCallOrder[0])
       .toBeLessThan(minio.minioClient.putObject.mock.invocationCallOrder[0])
     expect(minio.minioClient.putObject.mock.invocationCallOrder[0])
@@ -123,7 +129,8 @@ describe('私人媒体安全边界', () => {
 
     await upload(7, { buffer: input, mimetype: 'image/webp', size: input.length }, 'avatar-draft')
 
-    expect(minio.minioClient.putObject.mock.calls[0][1]).toMatch(/^7\/avatar-draft\/.+\.jpg$/)
+    expect(minio.minioClient.putObject.mock.calls[0][1])
+      .toMatch(/^7\/avatar-draft\/[0-9a-f-]{36}[.]jpg$/)
     expect(prisma.mediaAsset.create.mock.calls[0][0].data).toMatchObject({
       userId: 7,
       purpose: 'upload-staged',
@@ -134,7 +141,7 @@ describe('私人媒体安全边界', () => {
     })
   })
 
-  it('PUT 后若注销先抢到激活行锁，保留 staged 指针供宽限期后回收', async () => {
+  it('writer 任意暂停后账号先注销，恢复的 late PUT 仍保留 marker 且不能激活', async () => {
     const input = await sharp({
       create: { width: 4, height: 4, channels: 3, background: '#ffffff' }
     }).jpeg().toBuffer()
@@ -143,20 +150,29 @@ describe('私人媒体安全边界', () => {
         id: 7,
         publicIdKey: 'birdora-7',
         passwordHash: 'hash',
-        avatarMediaId: null
+        avatarMediaId: null,
+        databaseNow: new Date('2026-07-22T00:00:00.000Z')
       }])
       .mockResolvedValueOnce([{
         id: 7,
         publicIdKey: '__birdora_account_deleted__:7:nonce',
         passwordHash: null,
-        avatarMediaId: null
+        avatarMediaId: null,
+        databaseNow: new Date('2026-07-22T00:01:00.000Z')
       }])
+    let resumePut
+    minio.minioClient.putObject.mockImplementationOnce(() => new Promise((resolve) => {
+      resumePut = resolve
+    }))
 
-    await expect(upload(7, {
+    const lateWriter = upload(7, {
       buffer: input,
       mimetype: 'image/jpeg',
       size: input.length
-    }, 'diary-draft')).rejects.toMatchObject({
+    }, 'diary-draft')
+    await vi.waitFor(() => expect(minio.minioClient.putObject).toHaveBeenCalledOnce())
+    resumePut()
+    await expect(lateWriter).rejects.toMatchObject({
       message: '账号状态已变更，请重新登录',
       status: 409
     })
@@ -166,13 +182,12 @@ describe('私人媒体安全边界', () => {
     expect(minio.minioClient.putObject).toHaveBeenCalledTimes(1)
     expect(minio.minioClient.removeObject).not.toHaveBeenCalled()
     expect(prisma.mediaAsset.deleteMany).not.toHaveBeenCalled()
-    expect(prisma.mediaAsset.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({ id: 31, userId: 7, purpose: 'upload-staged' }),
-      data: { expiresAt: expect.any(Date) }
-    })
+    expect(prisma.mediaAsset.updateMany).not.toHaveBeenCalled()
+    expect(prisma.mediaAsset.create.mock.calls[0][0].data)
+      .toMatchObject({ purpose: 'upload-staged', expiresAt: null })
   })
 
-  it('PUT 成功但激活失败时不抢先删指针，由 cron 在硬超时宽限期后回收', async () => {
+  it('PUT 成功但激活失败时不删除或改写 durable marker', async () => {
     const input = await sharp({
       create: { width: 4, height: 4, channels: 3, background: '#ffffff' }
     }).jpeg().toBuffer()
@@ -190,11 +205,8 @@ describe('私人媒体安全边界', () => {
     expect(minio.minioClient.removeObject).not.toHaveBeenCalled()
     expect(prisma.mediaAsset.deleteMany).not.toHaveBeenCalled()
     expect(prisma.mediaAsset.create.mock.calls[0][0].data.purpose).toBe('upload-staged')
-    expect(prisma.mediaAsset.updateMany).toHaveBeenCalledTimes(2)
-    expect(prisma.mediaAsset.updateMany.mock.calls[1][0]).toEqual({
-      where: expect.objectContaining({ id: 31, userId: 7, purpose: 'upload-staged' }),
-      data: { expiresAt: expect.any(Date) }
-    })
+    expect(prisma.mediaAsset.create.mock.calls[0][0].data.expiresAt).toBeNull()
+    expect(prisma.mediaAsset.updateMany).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -306,8 +318,9 @@ describe('私人媒体安全边界', () => {
   })
 
   it('对象删除失败时保留待清理数据库行供定时任务重试', async () => {
-    prisma.mediaAsset.findFirst.mockResolvedValue({ id: 31 })
-    prisma.mediaAsset.count.mockResolvedValue(0)
+    prisma.mediaAsset.findFirst
+      .mockResolvedValueOnce({ id: 31, userId: 7 })
+      .mockResolvedValueOnce(null)
     minio.minioClient.removeObject.mockRejectedValueOnce(new Error('storage offline'))
 
     const result = await purgePendingMedia([
@@ -319,16 +332,23 @@ describe('私人媒体安全边界', () => {
   })
 
   it('重复 objectKey 仍有其他引用时只删当前 pending 行，不删除共享对象', async () => {
-    prisma.mediaAsset.findFirst.mockResolvedValue({ id: 31 })
-    prisma.mediaAsset.count.mockResolvedValue(1)
+    prisma.mediaAsset.findFirst
+      .mockResolvedValueOnce({ id: 31, userId: 7 })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 32 })
 
     const result = await purgePendingMedia([
       { id: 31, userId: 7, objectKey: '7/legacy/shared.jpg' }
     ])
 
     expect(result).toEqual({ removed: 1, failed: 0 })
-    expect(prisma.mediaAsset.count).toHaveBeenCalledWith({
-      where: { objectKey: '7/legacy/shared.jpg', id: { not: 31 } }
+    expect(prisma.mediaAsset.findFirst).toHaveBeenCalledWith({
+      where: {
+        objectKey: '7/legacy/shared.jpg',
+        id: { not: 31 },
+        userId: 7
+      },
+      select: { id: true }
     })
     expect(minio.minioClient.removeObject).not.toHaveBeenCalled()
     expect(prisma.mediaAsset.deleteMany).toHaveBeenCalledWith({
@@ -339,5 +359,43 @@ describe('私人媒体安全边界', () => {
         purpose: 'observation-delete-pending'
       })
     })
+  })
+
+  it('跨账号重复 objectKey 时 fail closed，保留指针且不删除对象', async () => {
+    prisma.mediaAsset.findFirst
+      .mockResolvedValueOnce({ id: 31, userId: 7 })
+      .mockResolvedValueOnce({ id: 99, userId: 8 })
+
+    const result = await purgePendingMedia([
+      { id: 31, userId: 7, objectKey: 'legacy/cross-owner.jpg' }
+    ])
+
+    expect(result).toEqual({ removed: 0, failed: 1 })
+    expect(minio.minioClient.removeObject).not.toHaveBeenCalled()
+    expect(prisma.mediaAsset.deleteMany).not.toHaveBeenCalled()
+  })
+
+  it('普通 purge 入口显式拒绝任何 upload-staged 删除请求', async () => {
+    await expect(purgePendingMedia([
+      {
+        id: 31,
+        userId: 7,
+        objectKey: '7/diary-draft/staged.jpg',
+        purpose: MEDIA_UPLOAD_STAGED_PURPOSE
+      }
+    ], MEDIA_UPLOAD_STAGED_PURPOSE)).rejects.toMatchObject({ status: 409 })
+
+    expect(prisma.$transaction).not.toHaveBeenCalled()
+    expect(minio.minioClient.removeObject).not.toHaveBeenCalled()
+  })
+
+  it('底层 purge 只接受 exact allowlist purpose，拒绝未来宽条件误含 staged', async () => {
+    await expect(purgeClaimedMedia(
+      { id: 31, userId: 7, objectKey: '7/legacy.jpg' },
+      { purpose: { not: MEDIA_UPLOAD_STAGED_PURPOSE } }
+    )).rejects.toMatchObject({ status: 409 })
+
+    expect(prisma.$transaction).not.toHaveBeenCalled()
+    expect(minio.minioClient.removeObject).not.toHaveBeenCalled()
   })
 })

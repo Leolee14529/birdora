@@ -23,6 +23,7 @@ vi.mock('../src/db/prisma.js', () => ({ default: prisma }))
 import { createApp } from '../src/app.js'
 import { signToken } from '../src/utils/jwt.js'
 import { upload as uploadController } from '../src/modules/media/media.controller.js'
+import { handleUploadParseResult } from '../src/modules/media/media.routes.js'
 import { createConcurrencyLimit } from '../src/middlewares/concurrencyLimit.js'
 
 describe('私人媒体路由', () => {
@@ -204,5 +205,69 @@ describe('私人媒体路由', () => {
     limit({ userId: 7 }, afterRes, afterNext)
     expect(afterNext).toHaveBeenCalledOnce()
     afterRes.emit('finish')
+  })
+
+  it('解析完成前 close 会标记 canceled，后续 controller 不得启动 service', async () => {
+    const limit = createConcurrencyLimit({
+      globalMax: 1,
+      perKeyMax: 1,
+      keyGenerator: (req) => `user:${req.userId}`
+    })
+    const req = Object.assign(new EventEmitter(), {
+      userId: 7,
+      aborted: false,
+      file: { buffer: Buffer.from('jpeg') },
+      body: { purpose: 'diary-draft' }
+    })
+    const res = Object.assign(new EventEmitter(), { destroyed: false })
+    const next = vi.fn()
+    limit(req, res, next)
+    expect(next).toHaveBeenCalledOnce()
+
+    // 模拟 slot middleware 已 next 到异步 multipart parser，但 parser 尚未回调。
+    res.destroyed = true
+    res.emit('close')
+    await uploadController(req, res, vi.fn())
+
+    expect(req.isConcurrencyRequestCanceled()).toBe(true)
+    expect(mediaService.upload).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['req 已 aborted', { aborted: true }, { destroyed: false }],
+    ['res 已 destroyed', { aborted: false }, { destroyed: true }]
+  ])('%s 时进入 limit 不计数，也不封死后续上传', (label, reqState, resState) => {
+    const limit = createConcurrencyLimit({
+      globalMax: 1,
+      perKeyMax: 1,
+      keyGenerator: (req) => `user:${req.userId}`
+    })
+    const deadNext = vi.fn()
+    limit(
+      Object.assign(new EventEmitter(), { userId: 7, ...reqState }),
+      Object.assign(new EventEmitter(), resState),
+      deadNext
+    )
+    expect(deadNext).not.toHaveBeenCalled()
+
+    const liveReq = Object.assign(new EventEmitter(), { userId: 7, aborted: false })
+    const liveRes = Object.assign(new EventEmitter(), { destroyed: false })
+    const liveNext = vi.fn()
+    limit(liveReq, liveRes, liveNext)
+    expect(liveNext).toHaveBeenCalledOnce()
+    liveRes.emit('finish')
+  })
+
+  it('parser 回调看到 canceled 时幂等释放 slot 且不 next', () => {
+    const release = vi.fn()
+    const next = vi.fn()
+    handleUploadParseResult({
+      aborted: true,
+      isConcurrencyRequestCanceled: () => true,
+      releaseConcurrencySlot: release
+    }, null, next)
+
+    expect(release).toHaveBeenCalledOnce()
+    expect(next).not.toHaveBeenCalled()
   })
 })

@@ -9,6 +9,7 @@ import reviewTaskRoutes from './modules/observation/reviewTask.routes.js'
 import mediaRoutes from './modules/media/media.routes.js'
 import recognitionRoutes from './modules/recognition/recognition.routes.js'
 import config from './config/index.js'
+import { AppError } from './utils/appError.js'
 
 export function createApp() {
   const app = express()
@@ -34,6 +35,13 @@ export function createApp() {
   })
   app.get('/api/capabilities', (req, res) => {
     res.json({ code: 0, message: 'ok', data: { aiRecognition: config.ai.enabled } })
+  })
+
+  // staged 离线 reconcile 的第二道保险；真正的不变量仍要求运维停掉
+  // 所有旧版/在途 writer，不能把此静态配置当作停机证明。
+  app.use('/api', (req, res, next) => {
+    if (config.maintenanceMode) return next(new AppError('系统维护中，请稍后重试', 503))
+    next()
   })
 
   // 业务路由

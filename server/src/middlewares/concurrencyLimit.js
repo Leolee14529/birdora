@@ -13,6 +13,9 @@ export function createConcurrencyLimit({
   const activeByKey = new Map()
 
   return function concurrencyLimit(req, res, next) {
+    // authRequired 等上游中间件可能异步查询数据库；若断开事件已在本
+    // middleware 进入前发生，不能先计数再等待一个永远不会重放的事件。
+    if (req.aborted === true || res.destroyed === true) return
     const key = keyGenerator(req)
     const keyActive = activeByKey.get(key) || 0
     if (keyActive >= perKeyMax) {
@@ -26,6 +29,7 @@ export function createConcurrencyLimit({
     activeByKey.set(key, keyActive + 1)
     let released = false
     let workStarted = false
+    let canceled = false
     const release = () => {
       if (released) return
       released = true
@@ -34,14 +38,28 @@ export function createConcurrencyLimit({
       if (remaining > 0) activeByKey.set(key, remaining)
       else activeByKey.delete(key)
     }
-    req.markConcurrencyWorkStarted = () => { workStarted = true }
+    const cancelBeforeWork = () => {
+      if (workStarted) return
+      canceled = true
+      release()
+    }
+    req.isConcurrencyRequestCanceled = () => canceled || req.aborted === true
+    req.markConcurrencyWorkStarted = () => {
+      if (req.isConcurrencyRequestCanceled() || res.destroyed === true) {
+        cancelBeforeWork()
+        return false
+      }
+      workStarted = true
+      return true
+    }
     req.releaseConcurrencySlot = release
     res.once('finish', release)
     // 客户端断开只代表 HTTP 响应关闭；Sharp/MinIO Promise 可能仍在后台。
     // 工作开始后由 controller 的 finally 释放，不能在 close 时提前放行。
     res.once('close', () => {
-      if (!workStarted) release()
+      if (!workStarted) cancelBeforeWork()
     })
+    req.once?.('aborted', cancelBeforeWork)
     next()
   }
 }

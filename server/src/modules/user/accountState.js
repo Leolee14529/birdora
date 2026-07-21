@@ -17,14 +17,14 @@ export async function lockUserForMutation(tx, userId) {
       id,
       public_id_key AS "publicIdKey",
       password_hash AS "passwordHash",
-      avatar_media_id AS "avatarMediaId"
+      avatar_media_id AS "avatarMediaId",
+      CURRENT_TIMESTAMP AS "databaseNow"
     FROM users
     WHERE id = ${userId}
     FOR UPDATE
   `
   return rows[0] || null
 }
-
 export async function lockActiveUser(tx, userId) {
   const user = await lockUserForMutation(tx, userId)
   if (!user || isAccountTombstone(user.publicIdKey)) {
@@ -32,4 +32,3 @@ export async function lockActiveUser(tx, userId) {
   }
   return user
 }
-

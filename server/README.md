@@ -83,9 +83,11 @@ MINIO_REQUEST_TIMEOUT_MS=60000
 
 日记响应中的 `mediaAssets[].contentUrl`、`url` 和兼容字段 `publicUrl` 都是稳定的后端路径，不是会过期的 MinIO 预签名 GET URL。客户端读取时必须携带 `Authorization: Bearer <jwt>`。删除日记会先在事务中把媒体标为待删除并移除日记，再清理对象和媒体行；对象存储临时失败时保留待删除媒体行，`npm run cleanup:recognition` 会安全重试过期/待删除媒体清理。
 
-上传采用持久化 staged 指针 → MinIO PUT → 条件激活的两阶段流程，MinIO 网络请求通过底层 `ClientRequest.destroy()` 设置覆盖响应体的硬超时（默认 60 秒并禁用 SDK 额外重试）。staged 租约至少为 5 分钟且始终长于硬超时；上传期间定时续租。PUT 或激活失败时不抢先删除数据库指针，而是延长租约，由 cron 在硬超时宽限期后回收，避免迟到 PUT 生成无指针对象。下载使用 `stream.pipeline` 收口源流错误和客户端中断。
+上传采用持久化 `upload-staged` 指针 → MinIO PUT → 条件激活的两阶段流程，MinIO 网络请求通过底层 `ClientRequest.destroy()` 设置覆盖响应体的硬超时（默认 60 秒并禁用 SDK 额外重试）。`upload-staged` 是 writer fencing marker，`expiresAt` 固定为 `null`：普通 cron、账号 sweep 和通用 purge 不论 marker 多老都不能删除或改写它；激活必须同时匹配 `id/userId/objectKey/purpose` 并在 user 行锁下确认账号仍有效。这样进程即使在创建 marker 后被无限暂停，恢复后的迟到 PUT 仍有数据库指针，注销 tombstone 也会阻止激活。代价是失败上传会永久占用 500 条/2GB 配额并可能让匿名账号 tombstone 长期保留，必须走下方停机 reconcile。下载使用 `stream.pipeline` 收口源流错误和客户端中断。
 
-过期媒体 cron 使用 keyset 有界分页扫描启动时的完整快照，并用 5 分钟清理租约原子 claim；并发清理的 `count=0` 视为另一流程已收敛。历史接口可能留下重复 `objectKey`，删除时先在短 advisory-lock 事务内检查引用：非最后引用只删当前行；最后引用改为唯一 `object-delete-claimed` 后提交，再在事务外删 MinIO 对象并用短事务删行，避免误删共享对象或在数据库事务内等待 60 秒网络超时。
+普通 cleanup 进程先取得 PostgreSQL session advisory job lock；同一轮媒体最多 20 个、账号最多 5 个且每账号最多 5 个对象，两条分支并行启动并用 `Promise.allSettled` 等待全部真正结束后才释放全局锁。墙钟预算只阻止开始下一项，因此整轮上界是 deadline 再加一个 MinIO 单请求硬超时，不是严格的 deadline。失败 claim 会把数据库时间生成的重试点推后 5 分钟，并按 `expiresAt NULLS FIRST, id` 排序，避免永久失败的低 ID 饿死后续对象；账号在耗时 sweep 前用独立已提交的数据库时间 touch 轮转。每轮还输出 staged 数量和最老创建时间告警，不会静默吃满配额。
+
+历史接口可能留下重复 `objectKey`。删除时先在短 advisory-lock 事务内检查引用：同 owner 的非最后引用只删当前行；跨 owner 重复键归属不可证明，运行时直接 fail closed 并保留指针；仅最后引用改为唯一 `object-delete-claimed` 后提交，再在事务外删 MinIO 对象并用短事务删行，避免误删共享对象或在数据库事务内等待 60 秒网络超时。
 
 ### 头像安全链路与兼容降级
 
@@ -95,7 +97,7 @@ MINIO_REQUEST_TIMEOUT_MS=60000
 
 ### 账号删除与持久化清理
 
-删除账号时，数据库事务先撤销登录身份、清除个人资料和业务关联，再将所有可安全清理的对象指针标记为 `account-delete-pending`；仍在硬超时租约内的 `upload-staged` 指针保留到租约到期。清理会先收集本人 observation/post/media ID，删除所有指向它们的历史跨租户 ReviewTask/RecognitionTask，并只解除外部 owner 的媒体 FK、不删除对方对象。MinIO 删除失败时保留匿名用户行和媒体行，旧 JWT 会立即被鉴权中间件拒绝；cron 对启动时已有 tombstone 做 keyset 全分页，单用户异常被隔离，不会阻塞更高 ID。只有对象和媒体行全部清除后才物理删除匿名用户行。接口固定返回 `deletionAccepted=true`，并以 `deleted` / `storageErasureComplete` 表示是否已真正物理完成、`cleanupPending` 表示是否仍需后台重试、`mediaCleanupPending` 表示当前已知的待清理对象数（状态暂不可知时为 `null`），不会把对象存储或最终数据库清理失败报告成已彻底擦除。
+删除账号的 HTTP 请求只在数据库事务内撤销登录身份、清除个人资料/业务关联并写入 `account-delete-pending`，不串行等待最多 500 次对象存储请求；对象 I/O 由有全局锁和预算的 cron 完成。所有 `upload-staged` 永久保留，任何一个都会阻止匿名用户物理删除。`MINIO_ERASURE_VERIFIED=false`（默认）时，cron 也会保留全部账号媒体指针，因为开启或曾开启 versioning 的 bucket 中 `removeObject` 可能只产生 delete marker。只有运维完成版本/库存审计后显式设置为 `true`，且没有 staged、跨 owner 冲突或其他媒体行时，cron 才能物理删除匿名用户。接口固定返回 `deletionAccepted=true`、`deleted=false`、`storageErasureComplete=false`，将后续状态交给持久任务；不会在请求内误报彻底擦除。
 
 ### AI worker 与队列安全
 
@@ -177,10 +179,18 @@ FROM (
   FROM media_assets
   GROUP BY object_key
   HAVING COUNT(*) > 1
-) AS duplicate_keys;
+) AS duplicate_keys
+UNION ALL
+SELECT 'cross_owner_duplicate_object_keys', COUNT(*)
+FROM (
+  SELECT object_key
+  FROM media_assets
+  GROUP BY object_key
+  HAVING MIN(user_id) <> MAX(user_id)
+) AS cross_owner_duplicate_keys;
 
--- 默认 MINIO_REQUEST_TIMEOUT_MS=60000 时，worker stale 阈值为 150 秒；
--- 若线上值不同，把下方 150 改为 MINIO_REQUEST_TIMEOUT_MS / 1000 + 60。
+-- 默认 MINIO_REQUEST_TIMEOUT_MS=60000 时，worker stale 阈值为 120 秒；
+-- 若线上值不同，把下方 120 改为 MINIO_REQUEST_TIMEOUT_MS / 1000 + 60。
 SELECT COUNT(*) AS unsafe_active_recognition_tasks
 FROM recognition_tasks AS r
 LEFT JOIN media_assets AS m ON m.id = r.media_id
@@ -198,20 +208,58 @@ WHERE r.status IN ('pending', 'processing')
     OR m.object_key !~* ('^' || r.user_id::text || '/recognition/[^\r\n]+[.]jpg$')
     OR (r.status = 'processing' AND (
       r.started_at IS NULL
-      OR r.started_at < CURRENT_TIMESTAMP - INTERVAL '150 seconds'
+      OR r.started_at < CURRENT_TIMESTAMP - INTERVAL '120 seconds'
     ))
   );
+
+SELECT
+  COUNT(*) AS staged_count,
+  MIN(created_at) AS oldest_staged_created_at
+FROM media_assets
+WHERE purpose = 'upload-staged';
 
 ROLLBACK;
 ```
 
-前五项 owner mismatch 和 `unsafe_active_recognition_tasks` 必须为 0 才能打开 AI worker 并切流；否则保留备份和当前版本，先制定经复核的数据修复方案。`duplicate_object_key_groups` 可以非 0，因为新清理器会在 advisory lock 下按引用计数安全降级，但必须记录计数并保持对象存储备份，禁止直接去重或删除。副本审计无法替代上线后的鉴权接口冒烟与清理任务日志检查。
+前五项 owner mismatch、`cross_owner_duplicate_object_keys` 和 `unsafe_active_recognition_tasks` 必须为 0 才能打开 AI worker 并切流；否则保留备份和当前版本，先制定经复核的数据修复方案。`duplicate_object_key_groups` 只有在全部引用属于同一 owner 时才允许非 0，仍必须记录计数并保持对象存储备份，禁止直接去重或删除。`staged_count` 可以非 0，但会阻止相关账号完成擦除并占用配额，必须进入下方停机 reconcile；副本审计无法替代上线后的鉴权接口冒烟与清理任务日志检查。
+
+当前 schema 没有 `media_assets(user_id)`、`media_assets(object_key)` 或 cleanup 组合索引。上线前还必须在生产副本以真实数量级执行以下只读计划检查，并保存 `actual time`、rows、Buffers；任一查询出现不可接受的全表扫描、超过 100ms，或在并发压测中占用 user 行锁/连接池，就必须先设计索引迁移，在生产副本验证建索引锁影响与回滚后再部署。本次提交没有偷偷加入未经副本验证的 migration。
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS) SELECT COUNT(*), COALESCE(SUM(size), 0)
+FROM media_assets WHERE user_id = 1;
+
+EXPLAIN (ANALYZE, BUFFERS) SELECT id, user_id
+FROM media_assets WHERE object_key = 'production-copy-probe-key' LIMIT 2;
+
+EXPLAIN (ANALYZE, BUFFERS) SELECT id
+FROM media_assets
+WHERE observation_id IS NULL AND post_id IS NULL
+  AND purpose IN ('expiry-delete-pending', 'observation-delete-pending',
+                  'avatar-delete-pending', 'object-delete-claimed')
+ORDER BY expires_at ASC NULLS FIRST, id ASC
+LIMIT 20;
+```
+
+### 7. staged marker 停机对账（破坏性、默认 dry-run）
+
+普通 cron 永远不能清理 `upload-staged`。专用 `npm run reconcile:staged` 只能在经过备份的维护窗口运行，且整个 dry-run、execute 和二次库存核对期间所有 API writer 都必须保持停止；`BIRDORA_MAINTENANCE_MODE=true` 只会让这版新代码拒绝健康检查和能力检查以外的业务请求，不能证明旧版本、已在途请求或其他主机已经停写。
+
+严格顺序如下：
+
+1. 备份 PostgreSQL、MinIO 全对象/全部 versions、现有 `.env` 和当前部署 commit，准备并检查回滚命令。
+2. 停掉所有 API writer 和旧 cleanup，确认进程、负载均衡目标与上传连接归零；不得先启动使用新凭据的 API。
+3. 旋转 MinIO 写凭据并撤销旧凭据；等待“客户端 `MINIO_REQUEST_TIMEOUT_MS`、反向代理请求上界、MinIO 服务端请求上界”三者最大值再继续。
+4. 审计 bucket 当前及历史 versioning，清除/确认所有相关 versions；在生产数据副本确认 cross-owner duplicate 为 0。只有此时才设置 `MINIO_ERASURE_VERIFIED=true`。任何 bucket、versioning、credentials 或部署拓扑变化都会使该断言失效，必须立即改回 `false` 并重新审计。
+5. 保持 `NODE_ENV=production`、`BIRDORA_MAINTENANCE_MODE=true`，先不设置 execute token 运行 `npm run reconcile:staged`，记录 dry-run 数量与最老时间。
+6. 经人工复核后，同时设置 `BIRDORA_STAGED_RECONCILE_OFFLINE=all-api-writers-offline-old-credentials-revoked-and-request-bound-waited` 与 `BIRDORA_STAGED_RECONCILE_EXECUTE=execute-reviewed-staged-reconcile`，小批量反复执行。完成条件不是单看 `remaining=0`，而是 `failed=0`、`staged=0`、`pendingClaimed=0`，并对数据库指针、MinIO 对象和全部 versions 做二次库存核对。
+7. 核对通过后再用新凭据启动 API，关闭 maintenance，执行鉴权上传/读取/删除冒烟。回滚只能回到保留 durable staged marker 的安全版本，禁止恢复旧的自动回收 writer。
 
 ## 线上配置要点
 
 - 这台电脑不要直接 SSH 线上服务器；线上部署和环境变量修改由另一台 Mac 完成。
 - 微信公众平台需配置 `https://api.birdai-glasses.com` 为 request 合法域名；如小程序直接使用上传/下载接口，也配置 uploadFile/downloadFile 合法域名。
-- 线上服务器 `.env` 至少需要配置 `WX_APPID`、`WX_APPSECRET`、`DATABASE_URL`、`JWT_SECRET`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`；可用 `MINIO_REQUEST_TIMEOUT_MS` 调整对象存储硬超时，但 staged 租约会自动保持更长。
+- 线上服务器 `.env` 至少需要配置 `WX_APPID`、`WX_APPSECRET`、`DATABASE_URL`、`JWT_SECRET`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`；可用 `MINIO_REQUEST_TIMEOUT_MS` 调整对象存储硬超时。`MINIO_ERASURE_VERIFIED` 默认必须为 `false`，只在上述审计窗口后开启。
 - 生产启动会拒绝缺失、公开默认值或占位的 `DATABASE_URL`、`JWT_SECRET`、`WX_APPID`、`WX_APPSECRET`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`；`JWT_SECRET` 需使用至少 32 字符的随机值，MinIO secret 至少 16 字符。
 - API、识别 worker 和过期清理三个独立入口都会先执行同一生产配置校验；启动失败日志只记录异常名和错误码，不回显连接串或密钥。
 - Nginx 反向代理时建议设置 `TRUST_PROXY=loopback`（生产默认值），并传递 `X-Forwarded-For`，以便 `/api/auth/wx-login` 的客户端限流正确生效。可用 `WX_CODE_TIMEOUT_MS`、`AUTH_RATE_LIMIT_WINDOW_MS`、`AUTH_RATE_LIMIT_MAX` 调整超时和限流。
