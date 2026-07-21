@@ -213,6 +213,8 @@ Dock 固定规格：
 - `git diff --check` 通过；
 - 未显式授权的数据库 E2E 正确 fail closed。
 
+上述前后端全量验证在干净 detached worktree 的 `3f813858...` 上执行；其后的提交只修订 API/视觉验收/交付文档，`app/` 与 `server/` 受跟踪内容未变化。
+
 真实 PostgreSQL + MinIO E2E 不属于上述 169 个单元/安全测试，当前电脑 MinIO 未运行，数据库专用测试凭据也未验证，故不得混写成已经通过。
 
 ### 12.2 构建与预览
@@ -266,6 +268,7 @@ F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project C:\Users\Administrator\D
 
 - `C:\Users\Administrator\Documents\逸轩_开发\backups\birdora\20260721-pre-1.2.0\birdora-pre-1.2.0.bundle`；
 - `C:\Users\Administrator\Documents\逸轩_开发\backups\birdora\20260722-0622-pre-backend-merge\birdora-pre-backend-merge.bundle`；
+- `C:\Users\Administrator\Documents\逸轩_开发\backups\birdora\20260722-0715-final-delivery\birdora-final-delivery.bundle`（最终分支、完整历史和 stash）；
 - 具名 stash：`cdd7478362470ee0316b237b5ddc176d9a4ac690`，保存延期登录与 SpeciesPhoto 候选；
 - 稳定回滚 worktree：`F:\CodexTemp\birdora-rollback-1.1.1-20260721`，提交 `3a38801`。
 
