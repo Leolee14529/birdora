@@ -3,7 +3,7 @@
 面向鸟类爱好者的微信小程序：观鸟设备（智能眼镜）配对、观测记录发布、复盘管理、迁徙地图。
 
 - 技术栈：uni-app（Vue 3）+ HBuilderX 编译 + 微信小程序
-- 当前阶段：前端原型（全部 Mock 数据，无后端），约 3.7K 行源码
+- 当前阶段：小程序与 Birdora Node API 混合运行，登录、用户、观测、媒体等模块已接后端
 - 微信 appid：`wx4a30249137bfa8dc`
 
 ## 如何运行
@@ -34,18 +34,22 @@ subpackages/        分包（5 个）
   device/           设备配对流程（未配对/配对中/已连接）
   map/              迁徙地图概览
 components/         UI 组件（按模块分目录，页面只做组装）
-common/             Mock 数据层（reviewAssets.js、migrationMap.js）
+common/             请求/认证/运行配置与本地数据层
 static/             图片等静态资源
 ```
 
 ## 数据说明
 
-当前无后端，数据分两类：
+当前数据分两类：
 
-- **本地存储闭环**：复盘模块（`common/reviewAssets.js`），确认/归档写入 `uni.setStorageSync`，存储键 `birdora_review_records`
-- **静态 Mock**：迁徙地图（`common/migrationMap.js`）及散在页面里的消息/设备/鸟种数据（待统一抽到 `common/`）
+- **线上 API**：`common/request.js` 统一处理 JWT、错误和上传；`common/auth.js` 负责 `wx.login → code2Session → JWT → /auth/me` 闭环。
+- **本地存储/Mock**：暂未迁移的复盘、迁徙地图等模块继续使用 `common/` 内数据层。
 
-接后端时只需替换 `common/` 数据层，页面无需大改。
+## API 环境与微信登录
+
+`common/apiEnvironments.json` 是唯一 API 域名源。`develop`、`trial`、`release` 均显式配置 HTTPS 服务，运行时由 `wx.getAccountInfoSync().miniProgram.envVersion` 选择，不再依赖 `127.0.0.1`。
+
+微信 AppSecret 只能保存在服务端 `.env`，不得出现在小程序源码、编译产物或 Git 历史中。登录成功后，小程序会用服务端签发的 JWT 请求 `/auth/me` 进行二次验证。
 
 ## 开发约定
 

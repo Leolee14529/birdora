@@ -1,6 +1,6 @@
 {
   "projectname": "birdora-app",
-  "miniprogramRoot": "unpackage/dist/dev/mp-weixin/",
+  "miniprogramRoot": "",
   "setting": {
     "urlCheck": true,
     "es6": true,
@@ -27,7 +27,7 @@
     "disableSWC": true
   },
   "compileType": "miniprogram",
-  "libVersion": "3.16.1",
+  "libVersion": "3.15.3",
   "simulatorPluginLibVersion": {},
   "packOptions": {
     "ignore": [],

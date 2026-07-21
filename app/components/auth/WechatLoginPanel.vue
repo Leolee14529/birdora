@@ -19,21 +19,17 @@
 		<AgreementRow class="wechat-login__agreement-host" :checked="agreed" dark @toggle="toggleAgreement" />
 
 		<view class="wechat-login__links">
-			<text @click="openWechatPrivacy">微信隐私保护指引</text>
-			<text v-if="showEmailEntry" @click="$emit('email')">邮箱密码登录</text>
-			<text v-if="showGuestEntry" @click="enterGuest">暂不登录，浏览首页</text>
+			<text class="wechat-login__link" @click="openWechatPrivacy">微信隐私保护指引</text>
+			<text v-if="showEmailEntry" class="wechat-login__link" @click="$emit('email')">邮箱密码登录</text>
+			<text v-if="showGuestEntry" class="wechat-login__link" @click="enterGuest">暂不登录，浏览首页</text>
 		</view>
 	</view>
 </template>
 
 <script>
 import AgreementRow from '@/components/common/AgreementRow.vue'
-import { clearToken, post, setToken } from '@/common/request.js'
-import { clearUserData, setCachedUser } from '@/common/user.js'
+import { clearSession, getWechatLoginErrorMessage, loginWithWechat } from '@/common/auth.js'
 
-const DEFAULT_LOGIN_ERROR = '登录暂时不可用，请稍后再试'
-const WX_LOGIN_TIMEOUT_MS = 12000
-const WX_LOGIN_MAX_ATTEMPTS = 2
 const HOME_URL = '/pages/home/index'
 const ALLOWED_REDIRECTS = new Set([
 	'/pages/home/index',
@@ -85,57 +81,15 @@ export default {
 			this.isLoggingIn = true
 
 			try {
-				const code = await this.getWechatLoginCode()
-				const data = await post('/auth/wx-login', { code }, { auth: false })
-				if (!data || !data.token || !data.user) throw new Error(DEFAULT_LOGIN_ERROR)
-
-				setToken(data.token)
-				setCachedUser(data.user)
+				const data = await loginWithWechat()
 				this.$emit('success', data)
 				this.goNext()
 			} catch (error) {
-				console.error('wechat login failed', error)
-				this.errorText = this.getFriendlyError(error)
+				console.error('[wechat-login] failed', error && error.message ? error.message : 'unknown error')
+				this.errorText = getWechatLoginErrorMessage(error)
 			} finally {
 				this.isLoggingIn = false
 			}
-		},
-		getWechatLoginCode(attempt = 1) {
-			return new Promise((resolve, reject) => {
-				let settled = false
-				const timer = setTimeout(() => {
-					if (settled) return
-					settled = true
-					reject(new Error('微信登录超时，请稍后重试'))
-				}, WX_LOGIN_TIMEOUT_MS)
-
-				const finish = (callback) => {
-					if (settled) return
-					settled = true
-					clearTimeout(timer)
-					callback()
-				}
-
-				uni.login({
-					provider: 'weixin',
-					success: (res) => {
-						if (res && res.code) {
-							finish(() => resolve(res.code))
-							return
-						}
-						finish(() => reject(new Error(DEFAULT_LOGIN_ERROR)))
-					},
-					fail: (error) => {
-						console.error('[wechat-login] uni.login failed', error)
-						finish(() => reject(new Error(DEFAULT_LOGIN_ERROR)))
-					}
-				})
-			}).catch((error) => {
-				if (attempt >= WX_LOGIN_MAX_ATTEMPTS) throw error
-				return new Promise((resolve) => {
-					setTimeout(resolve, 600)
-				}).then(() => this.getWechatLoginCode(attempt + 1))
-			})
 		},
 		goNext() {
 			const target = this.getSafeRedirect() || this.getSafeFallback()
@@ -183,21 +137,9 @@ export default {
 			})
 		},
 		enterGuest() {
-			clearToken()
-			clearUserData()
+			clearSession()
 			this.$emit('guest')
 			uni.reLaunch({ url: HOME_URL })
-		},
-		getFriendlyError(error) {
-			if (!error) return DEFAULT_LOGIN_ERROR
-			if (error.domainBlocked) return '网络服务配置异常，请稍后重试'
-			if (error.networkError) return '网络连接异常，请检查网络后重试'
-			if (error.statusCode >= 500) return DEFAULT_LOGIN_ERROR
-			if (error.statusCode === 401) return '登录状态已失效，请重新登录'
-			if (error.message && /超时/.test(error.message)) return error.message
-			if (error.message && /code|appid|appsecret|secret|微信登录未配置/i.test(error.message)) return DEFAULT_LOGIN_ERROR
-			if (error.message && /微信登录失败|凭证/.test(error.message)) return '微信登录凭证已失效，请重试'
-			return error.message || DEFAULT_LOGIN_ERROR
 		}
 	}
 }
@@ -289,7 +231,7 @@ export default {
 	line-height: 1.45;
 }
 
-.wechat-login__links text {
+.wechat-login__link {
 	display: block;
 	flex: 1 1 190rpx;
 	text-align: center;

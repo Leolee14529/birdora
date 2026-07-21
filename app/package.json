@@ -2,9 +2,12 @@
 	"id": "birdora-app",
 	"name": "birdora-app",
 	"displayName": "Birdora",
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"description": "Birdora 智能观鸟应用",
 	"private": true,
+	"scripts": {
+		"test": "node --test tests/*.test.cjs"
+	},
 	"dependencies": {},
 	"engines": {
 		"HBuilderX": "^5.07",
