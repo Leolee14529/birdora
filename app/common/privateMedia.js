@@ -1,6 +1,7 @@
 import { API_ORIGIN, downloadAuthenticatedFile, getToken, toApiUrl } from './request.js'
 
 const PRIVATE_MEDIA_PATH = /\/api\/media\/(?:content|public)\//
+const LOCAL_MEDIA_PATH = /^(?:wxfile:\/\/|\/(?:static|subpackages)\/)/
 const MAX_CACHE_ENTRIES = 64
 const cache = new Map()
 
@@ -22,8 +23,10 @@ function cacheResult(key, promise) {
 
 export async function resolvePrivateMedia(path, fallback = '') {
 	if (!path) return fallback
-	const url = toApiUrl(path)
-	if (!isPrivateMediaUrl(url)) return url
+	const source = String(path)
+	if (LOCAL_MEDIA_PATH.test(source)) return source
+	const url = toApiUrl(source)
+	if (!isPrivateMediaUrl(url)) return fallback
 	const token = getToken()
 	if (!token) return fallback
 	const key = `${token}\n${url}`
