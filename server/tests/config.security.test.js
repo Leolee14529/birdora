@@ -10,6 +10,10 @@ function productionConfig(overrides = {}) {
       appid: 'wx1234567890abcdef',
       appsecret: '1234567890abcdef1234567890abcdef'
     },
+    minio: {
+      accessKey: 'birdora-production',
+      secretKey: 'a-strong-object-storage-secret'
+    },
     ...overrides
   }
 }
@@ -17,6 +21,16 @@ function productionConfig(overrides = {}) {
 describe('production configuration guard', () => {
   it('accepts a structurally valid production configuration', () => {
     expect(() => assertProductionConfig(productionConfig())).not.toThrow()
+  })
+
+  it('拒绝公开默认或示例 MinIO 凭证且错误中不打印值', () => {
+    const candidate = productionConfig({
+      minio: { accessKey: 'minioadmin', secretKey: 'change-me-secret-key' }
+    })
+
+    expect(() => assertProductionConfig(candidate)).toThrow(
+      'Production configuration is invalid: MINIO_ACCESS_KEY, MINIO_SECRET_KEY'
+    )
   })
 
   it('rejects placeholder authentication secrets without printing values', () => {

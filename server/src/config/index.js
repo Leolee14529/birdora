@@ -7,6 +7,9 @@ const nodeEnv = process.env.NODE_ENV || 'development'
 const PLACEHOLDER_VALUES = new Set([
   '',
   'change-me',
+  'change-me-access-key',
+  'change-me-secret-key',
+  'minioadmin',
   'your-secret-here',
   'your-database-url-here'
 ])
@@ -51,13 +54,11 @@ export const config = {
     endPoint: process.env.MINIO_ENDPOINT || 'localhost',
     port: Number(process.env.MINIO_PORT) || 9000,
     useSSL: process.env.MINIO_USE_SSL === 'true',
-    publicEndPoint: process.env.MINIO_PUBLIC_ENDPOINT || process.env.MINIO_ENDPOINT || 'localhost',
-    publicPort: Number(process.env.MINIO_PUBLIC_PORT) || Number(process.env.MINIO_PORT) || 9000,
-    publicUseSSL: process.env.MINIO_PUBLIC_USE_SSL === 'true',
     region: process.env.MINIO_REGION || 'us-east-1',
     accessKey: process.env.MINIO_ACCESS_KEY || 'minioadmin',
     secretKey: process.env.MINIO_SECRET_KEY || 'minioadmin',
-    bucket: process.env.MINIO_BUCKET || 'birdora'
+    bucket: process.env.MINIO_BUCKET || 'birdora',
+    requestTimeoutMs: positiveInteger(process.env.MINIO_REQUEST_TIMEOUT_MS, 60_000)
   }
 }
 
@@ -76,10 +77,14 @@ export function assertProductionConfig(candidate = config) {
   const jwtSecret = typeof candidate.jwtSecret === 'string' ? candidate.jwtSecret : ''
   const wxAppid = typeof candidate.wx?.appid === 'string' ? candidate.wx.appid : ''
   const wxAppsecret = typeof candidate.wx?.appsecret === 'string' ? candidate.wx.appsecret : ''
+  const minioAccessKey = typeof candidate.minio?.accessKey === 'string' ? candidate.minio.accessKey : ''
+  const minioSecretKey = typeof candidate.minio?.secretKey === 'string' ? candidate.minio.secretKey : ''
   if (isPlaceholder(candidate.databaseUrl)) invalid.push('DATABASE_URL')
   if (isPlaceholder(jwtSecret) || jwtSecret.length < 32) invalid.push('JWT_SECRET')
   if (!/^wx[A-Za-z0-9_-]{8,62}$/.test(wxAppid)) invalid.push('WX_APPID')
   if (isPlaceholder(wxAppsecret) || wxAppsecret.length < 16) invalid.push('WX_APPSECRET')
+  if (isPlaceholder(minioAccessKey) || minioAccessKey.length < 3) invalid.push('MINIO_ACCESS_KEY')
+  if (isPlaceholder(minioSecretKey) || minioSecretKey.length < 16) invalid.push('MINIO_SECRET_KEY')
 
   if (invalid.length) {
     throw new Error(`Production configuration is invalid: ${invalid.join(', ')}`)

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { EventEmitter } from 'node:events'
 import { createRateLimit } from '../src/middlewares/rateLimit.js'
+import { createConcurrencyLimit } from '../src/middlewares/concurrencyLimit.js'
 
 function responseDouble() {
   return {
@@ -41,5 +43,50 @@ describe('rate limiter', () => {
     const reset = vi.fn()
     limit(req, responseDouble(), reset)
     expect(reset).toHaveBeenCalledOnce()
+  })
+})
+
+describe('in-flight concurrency limiter', () => {
+  function streamingResponse() {
+    const events = new EventEmitter()
+    return Object.assign(events, responseDouble())
+  }
+
+  it('在途达到每用户或全局上限时拒绝，并在 finish/close 后幂等释放', () => {
+    const limit = createConcurrencyLimit({
+      globalMax: 2,
+      perKeyMax: 1,
+      keyGenerator: (req) => req.key
+    })
+    const first = streamingResponse()
+    const second = streamingResponse()
+    limit({ key: 'a' }, first, vi.fn())
+    limit({ key: 'b' }, second, vi.fn())
+    const startedRequest = { key: 'a' }
+    // 重新取已注入回调需要使用原请求对象；先释放并重新占用 a。
+    first.emit('finish')
+    const workingResponse = streamingResponse()
+    limit(startedRequest, workingResponse, vi.fn())
+    startedRequest.markConcurrencyWorkStarted()
+    workingResponse.emit('close')
+
+    const sameUser = streamingResponse()
+    const sameUserNext = vi.fn()
+    limit({ key: 'a' }, sameUser, sameUserNext)
+    expect(sameUser.statusCode).toBe(429)
+    expect(sameUserNext).not.toHaveBeenCalled()
+
+    const globallyBlocked = streamingResponse()
+    limit({ key: 'c' }, globallyBlocked, vi.fn())
+    expect(globallyBlocked.statusCode).toBe(503)
+
+    startedRequest.releaseConcurrencySlot()
+    workingResponse.emit('finish')
+    const afterRelease = streamingResponse()
+    const afterReleaseNext = vi.fn()
+    limit({ key: 'c' }, afterRelease, afterReleaseNext)
+    expect(afterReleaseNext).toHaveBeenCalledOnce()
+    second.emit('close')
+    afterRelease.emit('finish')
   })
 })

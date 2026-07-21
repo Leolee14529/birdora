@@ -19,9 +19,9 @@ npm run worker:recognition
 
 观鸟小程序 Birdora 的后端 API（Express 5 + Prisma 6 + PostgreSQL + MinIO + JWT）。
 
-## 当前状态（v1.1.1，2026-07-21）
+## 当前状态（v1.1.1，2026-07-22）
 
-第 1 期竖切完成：鸟种字典、账密 + 微信登录、用户资料、观测/复盘 CRUD、媒体上传预签名。v1.1.1 将微信 code2Session 拆为独立网关，并补齐超时、限流、生产配置校验和 JWT 回验。鸟种字典已导入 1386 种。
+第 1 期竖切完成：鸟种字典、账密 + 微信登录、用户资料、观测/复盘 CRUD 和受校验的 multipart 媒体上传。v1.1.1 将微信 code2Session 拆为独立网关，并补齐超时、限流、生产配置校验和 JWT 回验。鸟种字典已导入 1386 种。
 
 ## 本地开发
 
@@ -53,10 +53,8 @@ npm start      # 生产
 MINIO_ENDPOINT="localhost"
 MINIO_PORT=9000
 MINIO_USE_SSL=false
-MINIO_PUBLIC_ENDPOINT="localhost"
-MINIO_PUBLIC_PORT=9000
-MINIO_PUBLIC_USE_SSL=false
 MINIO_BUCKET="birdora"
+MINIO_REQUEST_TIMEOUT_MS=60000
 ```
 
 脚本入口：
@@ -74,16 +72,36 @@ MINIO_BUCKET="birdora"
 
 如果脚本提示找不到 `minio.exe`，下载 Windows 版 MinIO 后放到 `server/bin/minio.exe`，或在当前 PowerShell 设置 `MINIO_EXE` 为完整路径。
 
-本地前端走 `127.0.0.1:3000` 时，私人图片读取由后端 `/api/media/content/:publicId` 代理。该接口需要 JWT，并在数据库查询中校验媒体属于当前用户；旧路径 `/api/media/public/:publicId` 只作为需要相同鉴权的兼容别名。已绑定头像继续使用只公开读取已绑定头像的 `/api/media/:id/avatar`，小程序不需要直接访问 MinIO 控制台。
+本地前端走 `127.0.0.1:3000` 时，私人图片和本人头像都由后端 `/api/media/content/:publicId` 代理。该接口需要 JWT，并在数据库查询中校验媒体属于当前用户；旧路径 `/api/media/public/:publicId` 只作为需要相同鉴权的兼容别名。资料序列化器仅在头像为本人已绑定、未过期、经过服务端 JPEG 重编码的 `avatar` 时返回该随机 `publicId` 路径。可枚举的历史 `/api/media/:id/avatar` 固定返回 `410 Gone`，不再公开真人头像；小程序必须通过可附带 JWT 的私有媒体组件读取。
 
 ### 私人手动日记图片
 
 手动日记图片采用草稿后原子绑定的两步流程，不允许客户端直接指定 `observationId`：
 
-1. 以鉴权 multipart 请求 `POST /api/media/upload`，字段 `purpose=diary-draft`、文件字段 `file`。单图最多 10MB，仅接受 JPG、PNG、WebP；服务端会真实解码、限制像素并统一重编码为 JPEG。草稿归当前用户所有，24 小时后过期。
+1. 以鉴权 multipart 请求 `POST /api/media/upload`，字段 `purpose=diary-draft`、文件字段 `file`。单图最多 10MB、解码像素最多 1200 万，仅接受 JPG、PNG、WebP；服务端会真实解码并统一重编码为 JPEG。multipart 只允许一个文本字段和一个文件 part；每个进程最多同时处理 3 张、每个用户最多 1 张，客户端断开后 slot 仍持续到 Sharp/MinIO Promise 结束。单账号现存媒体上限 500 条/2GB，配额检查和 staged 创建在 user 行锁内完成。草稿归当前用户所有，24 小时后过期。
 2. `POST /api/observations` 在原有日记字段外传 `mediaIds`（去重后最多 9 个）。服务端在同一数据库事务内校验所有媒体均为当前用户的、未过期、未绑定的 `diary-draft`，创建 `source=manual` 的私人日记并一次性绑定；任何一张不符合时整单回滚。
 
 日记响应中的 `mediaAssets[].contentUrl`、`url` 和兼容字段 `publicUrl` 都是稳定的后端路径，不是会过期的 MinIO 预签名 GET URL。客户端读取时必须携带 `Authorization: Bearer <jwt>`。删除日记会先在事务中把媒体标为待删除并移除日记，再清理对象和媒体行；对象存储临时失败时保留待删除媒体行，`npm run cleanup:recognition` 会安全重试过期/待删除媒体清理。
+
+上传采用持久化 staged 指针 → MinIO PUT → 条件激活的两阶段流程，MinIO 网络请求通过底层 `ClientRequest.destroy()` 设置覆盖响应体的硬超时（默认 60 秒并禁用 SDK 额外重试）。staged 租约至少为 5 分钟且始终长于硬超时；上传期间定时续租。PUT 或激活失败时不抢先删除数据库指针，而是延长租约，由 cron 在硬超时宽限期后回收，避免迟到 PUT 生成无指针对象。下载使用 `stream.pipeline` 收口源流错误和客户端中断。
+
+过期媒体 cron 使用 keyset 有界分页扫描启动时的完整快照，并用 5 分钟清理租约原子 claim；并发清理的 `count=0` 视为另一流程已收敛。历史接口可能留下重复 `objectKey`，删除时先在短 advisory-lock 事务内检查引用：非最后引用只删当前行；最后引用改为唯一 `object-delete-claimed` 后提交，再在事务外删 MinIO 对象并用短事务删行，避免误删共享对象或在数据库事务内等待 60 秒网络超时。
+
+### 头像安全链路与兼容降级
+
+头像也必须调用鉴权 multipart `POST /api/media/upload`，传 `purpose=avatar-draft` 和文件字段 `file`；成功后再将返回的媒体 ID 传给 `PUT /api/users/me`。服务端仅能原子绑定本人、未过期、未绑定、已解码并重编码为 JPEG 的 `avatar-draft`。本人资料中的 `avatarUrl` 是 `/api/media/content/:publicId`，读取时仍需 JWT；不存在公开头像读取接口。
+
+旧 `POST /api/media/presign` 与 `POST /api/media` 路由仅保留为 `410 Gone` 升级提示，不再生成 PUT 预签名或登记直传对象。历史 `general` 媒体不会被直接升格为公开头像；因未连接生产数据副本进行内容级别验证，旧头像安全降级为不可读，用户需通过新链路重新上传。本次加固没有 Prisma schema 变更，不需要数据库迁移；若以后要批量恢复历史头像，必须先在生产数据副本上解码、重编码并验证完整性。
+
+### 账号删除与持久化清理
+
+删除账号时，数据库事务先撤销登录身份、清除个人资料和业务关联，再将所有可安全清理的对象指针标记为 `account-delete-pending`；仍在硬超时租约内的 `upload-staged` 指针保留到租约到期。清理会先收集本人 observation/post/media ID，删除所有指向它们的历史跨租户 ReviewTask/RecognitionTask，并只解除外部 owner 的媒体 FK、不删除对方对象。MinIO 删除失败时保留匿名用户行和媒体行，旧 JWT 会立即被鉴权中间件拒绝；cron 对启动时已有 tombstone 做 keyset 全分页，单用户异常被隔离，不会阻塞更高 ID。只有对象和媒体行全部清除后才物理删除匿名用户行。接口固定返回 `deletionAccepted=true`，并以 `deleted` / `storageErasureComplete` 表示是否已真正物理完成、`cleanupPending` 表示是否仍需后台重试、`mediaCleanupPending` 表示当前已知的待清理对象数（状态暂不可知时为 `null`），不会把对象存储或最终数据库清理失败报告成已彻底擦除。
+
+### AI worker 与队列安全
+
+识别入队和手动重试都在 PostgreSQL 事务级 advisory lock 内原子检查全局队列；同一用户的频率检查在 user 行锁内执行。手动重试次数单调增加，总上限为 2，不再重置；路由另有用户级窗口限流。worker 会回收超过“MinIO 60 秒 + AI 30 秒 + 30 秒宽限”的 stale `processing`：只自动重排一次，再次超时转失败。
+
+worker 在读取 MinIO 前重新校验 task/media owner、状态、用途、过期时间、JPEG 元数据和安全对象键；实际流读取硬限制 10MB，不信任历史 `size`。AI HTTP 的 30 秒 AbortController 覆盖响应体读取，JSON 上限 256KB，候选最多 10 个，并严格校验 `classIndex` 与 `confidence`。
 
 ### 4. 微信登录配置
 
@@ -121,12 +139,81 @@ npm run test:e2e
 
 `DATABASE_URL` 不允许查询参数或片段，避免 `host`、`hostaddr`、`schema` 等参数绕过已校验目标；远端副本需先用受控隧道映射到回环地址。脚本会先校验配置，再只连接数据库读取当前库名、角色、`public` schema、服务器地址、端口、角色权限和数据库注释；全部与预期一致后才加载应用并允许清理/写入。E2E 会在开始前和结束后清理其两个 `.invalid` 固定测试账号，逐项复核无残留后才断开连接。禁止为生产库设置测试哨兵，禁止使用生产角色，禁止直接或经隧道指向生产数据库。
 
+### 6. 上线前生产数据副本只读审计（强制门禁）
+
+本次安全加固没有 Prisma schema 或 migration 变更，但历史数据关系会影响头像、日记删除和识别任务的兼容行为。切换生产版本前必须先备份生产 PostgreSQL 与 MinIO，再把同一时间点的数据库备份恢复到访问受限的临时副本；只使用只读账号执行下列 SQL，记录副本时间点、代码 commit、每项计数和识别 stale 阈值。不要在生产库直接试跑 E2E，不要对副本执行自动修复，也不要在报告中粘贴对象键、用户资料或连接串。
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+
+SELECT 'media_observation_owner_mismatch' AS check_name, COUNT(*) AS violation_count
+FROM media_assets AS m
+JOIN observations AS o ON o.id = m.observation_id
+WHERE m.user_id <> o.user_id
+UNION ALL
+SELECT 'media_post_owner_mismatch', COUNT(*)
+FROM media_assets AS m
+JOIN posts AS p ON p.id = m.post_id
+WHERE m.user_id <> p.user_id
+UNION ALL
+SELECT 'review_observation_owner_mismatch', COUNT(*)
+FROM review_tasks AS r
+JOIN observations AS o ON o.id = r.observation_id
+WHERE r.user_id <> o.user_id
+UNION ALL
+SELECT 'recognition_media_owner_mismatch', COUNT(*)
+FROM recognition_tasks AS r
+JOIN media_assets AS m ON m.id = r.media_id
+WHERE r.user_id <> m.user_id
+UNION ALL
+SELECT 'recognition_observation_owner_mismatch', COUNT(*)
+FROM recognition_tasks AS r
+JOIN observations AS o ON o.id = r.observation_id
+WHERE r.user_id <> o.user_id
+UNION ALL
+SELECT 'duplicate_object_key_groups', COUNT(*)
+FROM (
+  SELECT object_key
+  FROM media_assets
+  GROUP BY object_key
+  HAVING COUNT(*) > 1
+) AS duplicate_keys;
+
+-- 默认 MINIO_REQUEST_TIMEOUT_MS=60000 时，worker stale 阈值为 150 秒；
+-- 若线上值不同，把下方 150 改为 MINIO_REQUEST_TIMEOUT_MS / 1000 + 60。
+SELECT COUNT(*) AS unsafe_active_recognition_tasks
+FROM recognition_tasks AS r
+LEFT JOIN media_assets AS m ON m.id = r.media_id
+WHERE r.status IN ('pending', 'processing')
+  AND (
+    r.expires_at <= CURRENT_TIMESTAMP
+    OR m.id IS NULL
+    OR m.user_id <> r.user_id
+    OR m.type <> 'image'
+    OR m.mime_type <> 'image/jpeg'
+    OR m.size IS NULL OR m.size <= 0 OR m.size > 10485760
+    OR m.purpose NOT IN ('recognition', 'recognition-task')
+    OR m.expires_at IS NULL OR m.expires_at <= CURRENT_TIMESTAMP
+    OR m.observation_id IS NOT NULL OR m.post_id IS NOT NULL
+    OR m.object_key !~* ('^' || r.user_id::text || '/recognition/[^\r\n]+[.]jpg$')
+    OR (r.status = 'processing' AND (
+      r.started_at IS NULL
+      OR r.started_at < CURRENT_TIMESTAMP - INTERVAL '150 seconds'
+    ))
+  );
+
+ROLLBACK;
+```
+
+前五项 owner mismatch 和 `unsafe_active_recognition_tasks` 必须为 0 才能打开 AI worker 并切流；否则保留备份和当前版本，先制定经复核的数据修复方案。`duplicate_object_key_groups` 可以非 0，因为新清理器会在 advisory lock 下按引用计数安全降级，但必须记录计数并保持对象存储备份，禁止直接去重或删除。副本审计无法替代上线后的鉴权接口冒烟与清理任务日志检查。
+
 ## 线上配置要点
 
 - 这台电脑不要直接 SSH 线上服务器；线上部署和环境变量修改由另一台 Mac 完成。
 - 微信公众平台需配置 `https://api.birdai-glasses.com` 为 request 合法域名；如小程序直接使用上传/下载接口，也配置 uploadFile/downloadFile 合法域名。
-- 线上服务器 `.env` 至少需要配置 `WX_APPID`、`WX_APPSECRET`、`DATABASE_URL`、`JWT_SECRET`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`。
-- 生产启动会拒绝缺失或占位的 `DATABASE_URL`、`JWT_SECRET`、`WX_APPID`、`WX_APPSECRET`；`JWT_SECRET` 需使用至少 32 字符的随机值。
+- 线上服务器 `.env` 至少需要配置 `WX_APPID`、`WX_APPSECRET`、`DATABASE_URL`、`JWT_SECRET`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`；可用 `MINIO_REQUEST_TIMEOUT_MS` 调整对象存储硬超时，但 staged 租约会自动保持更长。
+- 生产启动会拒绝缺失、公开默认值或占位的 `DATABASE_URL`、`JWT_SECRET`、`WX_APPID`、`WX_APPSECRET`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`；`JWT_SECRET` 需使用至少 32 字符的随机值，MinIO secret 至少 16 字符。
+- API、识别 worker 和过期清理三个独立入口都会先执行同一生产配置校验；启动失败日志只记录异常名和错误码，不回显连接串或密钥。
 - Nginx 反向代理时建议设置 `TRUST_PROXY=loopback`（生产默认值），并传递 `X-Forwarded-For`，以便 `/api/auth/wx-login` 的客户端限流正确生效。可用 `WX_CODE_TIMEOUT_MS`、`AUTH_RATE_LIMIT_WINDOW_MS`、`AUTH_RATE_LIMIT_MAX` 调整超时和限流。
 - 线上 `MINIO_ENDPOINT` 建议使用服务器内网地址或本机地址；小程序侧不要暴露 MinIO 内网地址，私人媒体访问统一走需要 JWT 的后端 `/api/media/content/:publicId`。
 - 修改线上 `.env` 后重启 `birdora-api`。如果使用 systemd，可参考 `deploy/birdora-api.service`；如果使用 PM2，可参考 `deploy/ecosystem.config.cjs`。
@@ -149,7 +236,7 @@ npx prisma studio         # 可视化看库
 | 鸟种 | `GET /api/species` `GET /api/species/hot` `GET /api/species/:id` |
 | 观测 | `GET/POST /api/observations` `GET/PUT/DELETE /api/observations/:id` |
 | 待办 | `GET/POST /api/review-tasks` `PUT /api/review-tasks/:id` |
-| 媒体 | `POST /api/media/upload` `POST /api/media/presign` `POST /api/media` `GET /api/media/content/:publicId`（鉴权）`GET /api/media/public/:publicId`（鉴权兼容别名）`GET /api/media/:id/avatar` |
+| 媒体 | `POST /api/media/upload` `POST /api/media/presign`（旧客户端兼容，固定 410）`POST /api/media`（旧客户端兼容，固定 410）`GET /api/media/content/:publicId`（本人鉴权）`GET /api/media/public/:publicId`（鉴权兼容别名）`GET /api/media/:id/avatar`（历史可枚举路径，固定 410） |
 | AI 识鸟 | `POST /api/recognitions` `GET /api/recognitions/:id` `POST /api/recognitions/:id/confirm` `POST /api/recognitions/:id/retry` |
 
 统一返回 `{ code, message, data }`，鉴权头 `Authorization: Bearer <jwt>`。

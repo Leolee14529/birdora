@@ -8,6 +8,7 @@ import {
   createWechatCode2SessionClient,
   WechatCode2SessionError
 } from '../../integrations/wechat/code2Session.client.js'
+import { serializeOwnUser } from '../user/profileSerializer.js'
 
 const VALID_LOGIN_CODE = /^[\x21-\x7E]{6,256}$/
 const VALID_WX_IDENTIFIER = /^[A-Za-z0-9_-]{6,128}$/
@@ -17,15 +18,6 @@ const defaultWechatClient = createWechatCode2SessionClient({
   appsecret: config.wx.appsecret,
   timeoutMs: config.wx.code2SessionTimeoutMs
 })
-
-// 过滤敏感字段后返回
-function publicUser(u) {
-  const { passwordHash, publicIdKey, wxOpenid, wxUnionid, ...rest } = u
-  return {
-    ...rest,
-    avatarUrl: u.avatarMediaId ? `/media/${u.avatarMediaId}/avatar` : u.avatarUrl
-  }
-}
 
 function newPublicIdentity() {
   const publicId = `birdora-${randomUUID().slice(0, 8)}`
@@ -75,20 +67,21 @@ export async function register({ email, phone, password, birthday }) {
       nickname: '观鸟新人',
       birthday: parseBirthday(birthday),
       ...newPublicIdentity()
-    }
+    },
+    include: { avatarMedia: true }
   })
-  return { token: signToken({ userId: user.id }), user: publicUser(user) }
+  return { token: signToken({ userId: user.id }), user: serializeOwnUser(user) }
 }
 
 export async function login({ email, phone, password }) {
   email = normalizeEmail(email)
   const or = buildAccountWhere(email, phone)
   if (!or.length) throw new AppError('需要邮箱或手机号')
-  const user = await prisma.user.findFirst({ where: { OR: or } })
+  const user = await prisma.user.findFirst({ where: { OR: or }, include: { avatarMedia: true } })
   if (!user || !user.passwordHash) throw new AppError('账号或密码错误', 401)
   const valid = await verifyPassword(password, user.passwordHash)
   if (!valid) throw new AppError('账号或密码错误', 401)
-  return { token: signToken({ userId: user.id }), user: publicUser(user) }
+  return { token: signToken({ userId: user.id }), user: serializeOwnUser(user) }
 }
 
 function normalizeWxLoginCode(input) {
@@ -145,12 +138,13 @@ export function createWxLoginService({
         wxUnionid: session.unionid || null,
         nickname: '微信用户',
         ...publicIdentityFactory()
-      }
+      },
+      include: { avatarMedia: true }
     })
 
     return {
       token: tokenSigner({ userId: user.id }),
-      user: publicUser(user)
+      user: serializeOwnUser(user)
     }
   }
 }
@@ -158,7 +152,7 @@ export function createWxLoginService({
 export const wxLogin = createWxLoginService()
 
 export async function getMe(userId) {
-  const user = await prisma.user.findUnique({ where: { id: userId } })
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: { avatarMedia: true } })
   if (!user) throw new AppError('用户不存在', 404)
-  return publicUser(user)
+  return serializeOwnUser(user)
 }

@@ -1,4 +1,5 @@
 import { asyncHandler, ok } from '../../utils/appError.js'
+import { pipeline } from 'node:stream/promises'
 import * as service from './media.service.js'
 
 export const presign = asyncHandler(async (req, res) => {
@@ -10,7 +11,14 @@ export const create = asyncHandler(async (req, res) => {
 })
 
 export const upload = asyncHandler(async (req, res) => {
-  ok(res, await service.upload(req.userId, req.file, req.body?.purpose))
+  req.markConcurrencyWorkStarted?.()
+  let result
+  try {
+    result = await service.upload(req.userId, req.file, req.body?.purpose)
+  } finally {
+    req.releaseConcurrencySlot?.()
+  }
+  ok(res, result)
 })
 
 export const privateContent = asyncHandler(async (req, res) => {
@@ -19,13 +27,11 @@ export const privateContent = asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'private, no-store')
   res.set('X-Content-Type-Options', 'nosniff')
   if (size) res.set('Content-Length', String(size))
-  stream.pipe(res)
-})
-
-export const avatar = asyncHandler(async (req, res) => {
-  const { stream, mimeType, size } = await service.getAvatarContent(req.params.id)
-  res.set('Content-Type', mimeType || 'image/jpeg')
-  res.set('Cache-Control', 'public, max-age=600')
-  if (size) res.set('Content-Length', String(size))
-  stream.pipe(res)
+  try {
+    await pipeline(stream, res)
+  } catch (error) {
+    // pipeline 会同时销毁源流和响应，避免 MinIO 半程断流成为未捕获异常
+    // 或悬挂请求。若尚可安全交给 Express 返回 500，再继续抛出。
+    if (!res.headersSent && !res.destroyed) throw error
+  }
 })

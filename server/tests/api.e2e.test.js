@@ -35,6 +35,7 @@ const { createApp } = await import('../src/app.js')
 const app = createApp()
 const TEST_EMAIL = 'e2e-primary@birdora.invalid'
 const TEST_EMAIL_2 = 'e2e-secondary@birdora.invalid'
+const TEST_ACCOUNTS = [{ email: TEST_EMAIL }, { email: TEST_EMAIL_2 }]
 
 let token
 let speciesId
@@ -45,12 +46,12 @@ let avatarMediaId
 describe('API 端到端（连真库）', () => {
   beforeAll(async () => {
     // 清理上次测试残留，保证可重复运行
-    await removeAllTestUsers(prisma, [TEST_EMAIL, TEST_EMAIL_2])
-    await assertTestUsersAbsent(prisma, [TEST_EMAIL, TEST_EMAIL_2])
+    await removeAllTestUsers(prisma, TEST_ACCOUNTS)
+    await assertTestUsersAbsent(prisma, TEST_ACCOUNTS)
   })
 
   afterAll(async () => {
-    await cleanupTestUsersAndDisconnect(prisma, [TEST_EMAIL, TEST_EMAIL_2])
+    await cleanupTestUsersAndDisconnect(prisma, TEST_ACCOUNTS)
   })
 
   it('GET /api/species 能搜到翠鸟', async () => {
@@ -67,6 +68,8 @@ describe('API 端到端（连真库）', () => {
     expect(res.body.code).toBe(0)
     expect(res.body.data.token).toBeTruthy()
     expect(res.body.data.user.birthday).toContain('2000-01-01')
+    TEST_ACCOUNTS[0].userId = res.body.data.user.id
+    TEST_ACCOUNTS[0].publicIdKey = res.body.data.user.publicId.toLocaleLowerCase('en-US')
     token = res.body.data.token
   })
 
@@ -163,6 +166,8 @@ describe('API 端到端（连真库）', () => {
       .post('/api/auth/register')
       .send({ email: TEST_EMAIL_2, password: '123456' })
     secondToken = register.body.data.token
+    TEST_ACCOUNTS[1].userId = register.body.data.user.id
+    TEST_ACCOUNTS[1].publicIdKey = register.body.data.user.publicId.toLocaleLowerCase('en-US')
     const first = await request(app)
       .put('/api/users/me')
       .set('Authorization', `Bearer ${secondToken}`)
@@ -235,7 +240,15 @@ describe('API 端到端（连真库）', () => {
   it('头像只能绑定当前用户拥有的图片媒体', async () => {
     const second = await prisma.user.findFirst({ where: { email: TEST_EMAIL_2 } })
     const media = await prisma.mediaAsset.create({
-      data: { userId: second.id, objectKey: 'tests/avatar.jpg', type: 'image', purpose: 'general', mimeType: 'image/jpeg' }
+      data: {
+        userId: second.id,
+        objectKey: `${second.id}/avatar-draft/e2e-avatar.jpg`,
+        type: 'image',
+        purpose: 'avatar-draft',
+        expiresAt: new Date(Date.now() + 60_000),
+        mimeType: 'image/jpeg',
+        size: 128
+      }
     })
     avatarMediaId = media.id
 
@@ -250,7 +263,7 @@ describe('API 端到端（连真库）', () => {
       .set('Authorization', `Bearer ${secondToken}`)
       .send({ avatarMediaId })
     expect(allowed.status).toBe(200)
-    expect(allowed.body.data.avatarUrl).toBe(`/media/${avatarMediaId}/avatar`)
+    expect(allowed.body.data.avatarUrl).toBe(`/api/media/content/${media.publicId}`)
   })
 
   it('POST /api/observations 创建观测记录', async () => {
@@ -292,7 +305,15 @@ describe('API 端到端（连真库）', () => {
   it('识别结果确认会原子创建记录并支持幂等', async () => {
     const user = await prisma.user.findFirst({ where: { email: TEST_EMAIL } })
     const media = await prisma.mediaAsset.create({
-      data: { userId: user.id, objectKey: `${user.id}/tests/recognition.jpg`, type: 'image', purpose: 'recognition', expiresAt: new Date(Date.now() + 3600000) }
+      data: {
+        userId: user.id,
+        objectKey: `${user.id}/tests/recognition.jpg`,
+        type: 'image',
+        purpose: 'recognition',
+        expiresAt: new Date(Date.now() + 3600000),
+        mimeType: 'image/jpeg',
+        size: 128
+      }
     })
     const task = await prisma.recognitionTask.create({
       data: {
@@ -318,7 +339,7 @@ describe('API 端到端（连真库）', () => {
     expect(second.body.data.id).toBe(first.body.data.id)
   })
 
-  it('DELETE /api/users/me 校验密码并永久删除账号数据', async () => {
+  it('DELETE /api/users/me 校验密码并准确报告注销/清理状态', async () => {
     const wrong = await request(app)
       .delete('/api/users/me')
       .set('Authorization', `Bearer ${secondToken}`)
@@ -330,9 +351,14 @@ describe('API 端到端（连真库）', () => {
       .set('Authorization', `Bearer ${secondToken}`)
       .send({ password: '123456' })
     expect(deleted.status).toBe(200)
-    expect(deleted.body.data.deleted).toBe(true)
+    expect(deleted.body.data.deletionAccepted).toBe(true)
+    expect(deleted.body.data.deleted).toBe(deleted.body.data.storageErasureComplete)
+    expect(deleted.body.data.cleanupPending).toBe(!deleted.body.data.deleted)
 
     const user = await prisma.user.findFirst({ where: { email: TEST_EMAIL_2 } })
     expect(user).toBeNull()
+    const byId = await prisma.user.findUnique({ where: { id: TEST_ACCOUNTS[1].userId } })
+    if (deleted.body.data.deleted) expect(byId).toBeNull()
+    else expect(byId.publicIdKey).toMatch(/^__birdora_account_deleted__:/)
   })
 })

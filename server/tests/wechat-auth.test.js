@@ -97,14 +97,26 @@ describe('WeChat login service', () => {
   })
 
   it('upserts by openid and preserves the {token, user} response contract', async () => {
+    const avatarPublicId = '5c85f65c-f59f-43e5-aee9-384b04478f42'
     const user = {
       id: 7,
       wxOpenid: OPENID,
       wxUnionid: UNIONID,
       passwordHash: 'do-not-return',
       publicIdKey: 'do-not-return',
-      avatarMediaId: null,
-      avatarUrl: null,
+      avatarMediaId: 21,
+      avatarUrl: 'https://legacy.invalid/avatar.svg',
+      avatarMedia: {
+        id: 21,
+        userId: 7,
+        publicId: avatarPublicId,
+        objectKey: '7/avatar-draft/safe.jpg',
+        type: 'image',
+        purpose: 'avatar',
+        mimeType: 'image/jpeg',
+        size: 128,
+        expiresAt: null
+      },
       nickname: '微信用户'
     }
     const prismaClient = { user: { upsert: vi.fn(async () => user) } }
@@ -128,9 +140,12 @@ describe('WeChat login service', () => {
         nickname: '微信用户',
         publicId: 'birdora-test',
         publicIdKey: 'birdora-test'
-      }
+      },
+      include: { avatarMedia: true }
     })
     expect(result).toMatchObject({ token: 'signed-token', user: { id: 7, nickname: '微信用户' } })
+    expect(result.user.avatarUrl).toBe(`/api/media/content/${avatarPublicId}`)
+    expect(result.user.avatarMedia).toBeUndefined()
     expect(result.user.passwordHash).toBeUndefined()
     expect(result.user.publicIdKey).toBeUndefined()
     expect(result.user.wxOpenid).toBeUndefined()
@@ -188,5 +203,37 @@ describe('POST /api/auth/wx-login integration', () => {
       data: { token: 'route-token', user: { id: 9, nickname: '微信用户' } }
     })
     expect(service.wxLogin).toHaveBeenCalledWith({ code: VALID_CODE })
+  })
+
+  it('账密注册和登录都经过同一 IP 限流边界', async () => {
+    const service = {
+      register: vi.fn(),
+      login: vi.fn(),
+      wxLogin: vi.fn(),
+      getMe: vi.fn()
+    }
+    const credentialRateLimit = vi.fn((req, res) => {
+      res.status(429).json({ code: 429, message: 'limited' })
+    })
+    const app = express()
+    app.use(express.json())
+    app.use('/api/auth', createAuthRouter({
+      authController: createAuthController(service),
+      registerRateLimit: credentialRateLimit,
+      loginRateLimit: credentialRateLimit,
+      wxLoginRateLimit: (req, res, next) => next()
+    }))
+    app.use(errorHandler)
+
+    const [register, login] = await Promise.all([
+      request(app).post('/api/auth/register').send({}),
+      request(app).post('/api/auth/login').send({})
+    ])
+
+    expect(register.status).toBe(429)
+    expect(login.status).toBe(429)
+    expect(credentialRateLimit).toHaveBeenCalledTimes(2)
+    expect(service.register).not.toHaveBeenCalled()
+    expect(service.login).not.toHaveBeenCalled()
   })
 })

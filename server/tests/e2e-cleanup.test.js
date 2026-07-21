@@ -9,19 +9,23 @@ function createTransactionClient(user = { id: 42 }) {
   const deleteMany = () => vi.fn().mockResolvedValue({ count: 0 })
   return {
     user: {
-      findUnique: vi.fn().mockResolvedValue(user),
+      findFirst: vi.fn().mockResolvedValue(user),
       update: vi.fn().mockResolvedValue(user),
       delete: vi.fn().mockResolvedValue(user)
     },
     recognitionTask: { deleteMany: deleteMany() },
     reviewTask: { deleteMany: deleteMany() },
-    mediaAsset: { deleteMany: deleteMany() },
+    mediaAsset: {
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      deleteMany: deleteMany()
+    },
     userAchievement: { deleteMany: deleteMany() },
     favorite: { deleteMany: deleteMany() },
     device: { deleteMany: deleteMany() },
     message: { deleteMany: deleteMany() },
-    post: { deleteMany: deleteMany() },
-    observation: { deleteMany: deleteMany() }
+    post: { findMany: vi.fn().mockResolvedValue([]), deleteMany: deleteMany() },
+    observation: { findMany: vi.fn().mockResolvedValue([]), deleteMany: deleteMany() }
   }
 }
 
@@ -35,9 +39,9 @@ describe('database E2E cleanup', () => {
     await removeAllTestUsers(prisma, ['first@birdora.invalid'])
 
     expect(tx.user.update).toHaveBeenCalledWith({ where: { id: 42 }, data: { avatarMediaId: null } })
+    expect(tx.recognitionTask.deleteMany).toHaveBeenCalledWith({ where: { OR: [{ userId: 42 }] } })
+    expect(tx.reviewTask.deleteMany).toHaveBeenCalledWith({ where: { OR: [{ userId: 42 }] } })
     for (const model of [
-      'recognitionTask',
-      'reviewTask',
       'mediaAsset',
       'userAchievement',
       'favorite',
@@ -51,8 +55,11 @@ describe('database E2E cleanup', () => {
     expect(tx.user.delete).toHaveBeenCalledWith({ where: { id: 42 } })
 
     const callsInExpectedOrder = [
-      tx.user.findUnique,
+      tx.user.findFirst,
       tx.user.update,
+      tx.observation.findMany,
+      tx.post.findMany,
+      tx.mediaAsset.findMany,
       tx.recognitionTask.deleteMany,
       tx.reviewTask.deleteMany,
       tx.mediaAsset.deleteMany,
@@ -87,13 +94,69 @@ describe('database E2E cleanup', () => {
     expect(thrown.errors).toEqual([firstError])
   })
 
+  it('清理测试用户时也解除历史跨租户 observation/post 外键', async () => {
+    const tx = createTransactionClient()
+    tx.observation.findMany.mockResolvedValue([{ id: 51 }])
+    tx.post.findMany.mockResolvedValue([{ id: 61 }])
+    tx.mediaAsset.findMany.mockResolvedValue([{ id: 71 }])
+    const prisma = { $transaction: vi.fn(async (callback) => callback(tx)) }
+
+    await removeAllTestUsers(prisma, [{ userId: 42 }])
+
+    expect(tx.recognitionTask.deleteMany).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          { userId: 42 },
+          { observationId: { in: [51] } },
+          { mediaId: { in: [71] } }
+        ]
+      }
+    })
+    expect(tx.reviewTask.deleteMany).toHaveBeenCalledWith({
+      where: { OR: [{ userId: 42 }, { observationId: { in: [51] } }] }
+    })
+    expect(tx.mediaAsset.updateMany).toHaveBeenCalledWith({
+      where: { userId: { not: 42 }, observationId: { in: [51] } },
+      data: { observationId: null }
+    })
+    expect(tx.mediaAsset.updateMany).toHaveBeenCalledWith({
+      where: { userId: { not: 42 }, postId: { in: [61] } },
+      data: { postId: null }
+    })
+  })
+
   it('checks for residual users with one bounded query', async () => {
     const prisma = { user: { findMany: vi.fn().mockResolvedValue([]) } }
-    await assertTestUsersAbsent(prisma, ['first@birdora.invalid', 'second@birdora.invalid'])
+    await assertTestUsersAbsent(prisma, [
+      { email: 'first@birdora.invalid', userId: 41, publicIdKey: 'e2e-first' },
+      { email: 'second@birdora.invalid', userId: 42, publicIdKey: 'e2e-second' }
+    ])
     expect(prisma.user.findMany).toHaveBeenCalledWith({
-      where: { email: { in: ['first@birdora.invalid', 'second@birdora.invalid'] } },
+      where: {
+        OR: [
+          { email: 'first@birdora.invalid' },
+          { id: 41 },
+          { publicIdKey: 'e2e-first' },
+          { email: 'second@birdora.invalid' },
+          { id: 42 },
+          { publicIdKey: 'e2e-second' }
+        ]
+      },
       select: { id: true }
     })
+  })
+
+  it('邮箱已被 tombstone 清空时仍可用记录的 userId 定位并清理', async () => {
+    const tx = createTransactionClient({ id: 42 })
+    const prisma = { $transaction: vi.fn(async (callback) => callback(tx)) }
+
+    await removeAllTestUsers(prisma, [{ email: 'gone@birdora.invalid', userId: 42 }])
+
+    expect(tx.user.findFirst).toHaveBeenCalledWith({
+      where: { OR: [{ email: 'gone@birdora.invalid' }, { id: 42 }] },
+      select: { id: true }
+    })
+    expect(tx.user.delete).toHaveBeenCalledWith({ where: { id: 42 } })
   })
 
   it('reports cleanup, residual-user, and disconnect failures together', async () => {

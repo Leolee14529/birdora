@@ -1,8 +1,23 @@
 import prisma from '../../db/prisma.js'
 import { AppError } from '../../utils/appError.js'
 import { z } from 'zod'
+import { randomUUID } from 'node:crypto'
 import { verifyPassword } from '../../utils/password.js'
-import { minioClient, BUCKET } from '../../db/minio.js'
+import {
+  AVATAR_DELETE_PENDING_PURPOSE,
+  purgePendingMedia
+} from '../media/media.service.js'
+import {
+  ACCOUNT_TOMBSTONE_PREFIX,
+  purgeAccountTombstone,
+  sweepAccountData
+} from './accountDeletion.cleanup.js'
+import {
+  isAccountTombstone,
+  lockActiveUser,
+  lockUserForMutation
+} from './accountState.js'
+import { serializeOwnUser } from './profileSerializer.js'
 
 const nullableText = (max) => z.union([z.string().trim().max(max), z.null()])
 const profilePatchSchema = z.object({
@@ -52,18 +67,10 @@ function parseProfileDate(value, label) {
   return date
 }
 
-function publicUser(u) {
-  const { passwordHash, publicIdKey, avatarMedia, ...rest } = u
-  return {
-    ...rest,
-    avatarUrl: u.avatarMediaId ? `/media/${u.avatarMediaId}/avatar` : u.avatarUrl
-  }
-}
-
 export async function getProfile(userId) {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { avatarMedia: true } })
   if (!user) throw new AppError('用户不存在', 404)
-  return publicUser(user)
+  return serializeOwnUser(user)
 }
 
 export async function updateProfile(userId, patch) {
@@ -82,29 +89,73 @@ export async function updateProfile(userId, patch) {
 
   if (data.publicId !== undefined) Object.assign(data, normalizePublicId(data.publicId))
   if (data.birthday !== undefined) data.birthday = parseProfileDate(data.birthday, '生日')
-  if (data.avatarMediaId) {
-    const media = await prisma.mediaAsset.findFirst({
-      where: {
-        id: data.avatarMediaId,
-        userId,
-        type: 'image',
-        purpose: { in: ['avatar-draft', 'avatar', 'general'] },
-        observationId: null,
-        postId: null,
-        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }]
-      },
-      select: { id: true }
-    })
-    if (!media) throw new AppError('头像图片不存在或不属于当前用户')
-  }
-
   try {
-    const user = await prisma.user.update({
-      where: { id: userId },
-      data,
-      include: { avatarMedia: true }
+    let replacedAvatar = null
+    const user = await prisma.$transaction(async (tx) => {
+      const current = await lockActiveUser(tx, userId)
+
+      const hasAvatarPatch = Object.prototype.hasOwnProperty.call(data, 'avatarMediaId')
+      const requestedAvatarId = hasAvatarPatch ? data.avatarMediaId : current.avatarMediaId
+      if (hasAvatarPatch && requestedAvatarId && requestedAvatarId !== current.avatarMediaId) {
+        const claimed = await tx.mediaAsset.updateMany({
+          where: {
+            id: requestedAvatarId,
+            userId,
+            type: 'image',
+            purpose: 'avatar-draft',
+            mimeType: 'image/jpeg',
+            size: { gt: 0 },
+            objectKey: { startsWith: `${userId}/avatar-draft/`, endsWith: '.jpg' },
+            observationId: null,
+            postId: null,
+            avatarFor: null,
+            expiresAt: { gt: new Date() }
+          },
+          data: { purpose: 'avatar', expiresAt: null }
+        })
+        if (claimed.count !== 1) throw new AppError('头像图片不存在或不属于当前用户')
+      }
+
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data,
+        include: { avatarMedia: true }
+      })
+
+      if (hasAvatarPatch && current.avatarMediaId && current.avatarMediaId !== requestedAvatarId) {
+        replacedAvatar = await tx.mediaAsset.findFirst({
+          where: {
+            id: current.avatarMediaId,
+            userId,
+            purpose: { in: ['avatar', 'avatar-draft', 'general'] },
+            observationId: null,
+            postId: null,
+            avatarFor: null
+          },
+          select: { id: true, userId: true, objectKey: true }
+        })
+        if (replacedAvatar) {
+          const marked = await tx.mediaAsset.updateMany({
+            where: {
+              id: replacedAvatar.id,
+              userId,
+              purpose: { in: ['avatar', 'avatar-draft', 'general'] },
+              observationId: null,
+              postId: null,
+              avatarFor: null
+            },
+            data: { purpose: AVATAR_DELETE_PENDING_PURPOSE, expiresAt: new Date() }
+          })
+          if (marked.count !== 1) replacedAvatar = null
+        }
+      }
+      return updated
     })
-    return publicUser(user)
+
+    if (replacedAvatar) {
+      await purgePendingMedia([replacedAvatar], AVATAR_DELETE_PENDING_PURPOSE)
+    }
+    return serializeOwnUser(user)
   } catch (error) {
     if (error && error.code === 'P2002') throw new AppError('公开 ID 已被使用', 409)
     throw error
@@ -116,8 +167,7 @@ export async function deleteAccount(userId, { password } = {}) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
-      passwordHash: true,
-      mediaAssets: { select: { objectKey: true } }
+      passwordHash: true
     }
   })
   if (!user) throw new AppError('用户不存在', 404)
@@ -125,29 +175,50 @@ export async function deleteAccount(userId, { password } = {}) {
     throw new AppError('密码不正确')
   }
 
+  const tombstone = `${ACCOUNT_TOMBSTONE_PREFIX}${userId}:${randomUUID()}`
   await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { avatarMediaId: null } })
-    await tx.recognitionTask.deleteMany({ where: { userId } })
-    await tx.reviewTask.deleteMany({ where: { userId } })
-    await tx.mediaAsset.deleteMany({ where: { userId } })
-    await tx.userAchievement.deleteMany({ where: { userId } })
-    await tx.favorite.deleteMany({ where: { userId } })
-    await tx.device.deleteMany({ where: { userId } })
-    await tx.message.deleteMany({ where: { userId } })
-    await tx.post.deleteMany({ where: { userId } })
-    await tx.observation.deleteMany({ where: { userId } })
-    await tx.user.delete({ where: { id: userId } })
+    const locked = await lockUserForMutation(tx, userId)
+    if (!locked || isAccountTombstone(locked.publicIdKey)) return
+    if (locked.passwordHash !== user.passwordHash) {
+      throw new AppError('账号状态已变更，请重试', 409)
+    }
+
+    await sweepAccountData(tx, userId)
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        publicId: tombstone,
+        publicIdKey: tombstone,
+        phone: null,
+        email: null,
+        passwordHash: null,
+        wxOpenid: null,
+        wxUnionid: null,
+        nickname: null,
+        avatarUrl: null,
+        gender: null,
+        birthday: null,
+        region: null,
+        signature: null
+      }
+    })
   })
 
-  const objectKeys = user.mediaAssets.map((item) => item.objectKey).filter(Boolean)
-  for (const objectKey of objectKeys) {
-    try {
-      await minioClient.removeObject(BUCKET, objectKey)
-    } catch (error) {
-      console.error('[MEDIA_CLEANUP_FAILED]')
-    }
+  let cleanup
+  try {
+    cleanup = await purgeAccountTombstone(userId)
+  } catch (error) {
+    // 身份已在上面事务中撤销；后续故障交给持久化 cron，不返回无法重试的 500。
+    console.error('[ACCOUNT_TOMBSTONE_PURGE_DEFERRED]', { name: error?.name || 'Error' })
+    cleanup = { finalized: false, pending: null }
   }
-  return { deleted: true }
+  return {
+    deletionAccepted: true,
+    deleted: cleanup.finalized,
+    cleanupPending: !cleanup.finalized,
+    mediaCleanupPending: cleanup.pending,
+    storageErasureComplete: cleanup.finalized
+  }
 }
 
 // 成就列表：所有成就定义 + 当前用户的进度/解锁状态；category 取 code 前缀
