@@ -1,7 +1,7 @@
 # Birdora · Liquid Glass 风格改造方案
 
 > 参考来源：[rdev/liquid-glass-react](https://github.com/rdev/liquid-glass-react)（5.1k star，Apple iOS 26 液态玻璃的 Web 复刻）
-> 状态：设计方案，未实施。
+> 状态：分阶段实施中。自绘 Dock、首页/日记/“我的”及认证控件已采用相应视觉 token；iOS/Android 真机的模糊性能与降级表现仍需发布前验证。
 
 ## 一、liquid-glass-react 的实现拆解
 

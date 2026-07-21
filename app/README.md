@@ -13,7 +13,7 @@
 3. 或命令行编译：
 
 ```powershell
-F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\Desktop\birdora-app --compile true --continue-on-error false
+F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project C:\Users\Administrator\Documents\逸轩_开发\miniprogram\birdora\app --compile true --continue-on-error false
 ```
 
 编译产物在 `unpackage/dist/dev/mp-weixin/`，微信开发者工具导入该目录即可调试。
@@ -23,18 +23,19 @@ F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\Desktop\birdora-app -
 ```
 pages/              主包页面
   auth/welcome      欢迎/登录入口
-  home/index        首页：识别任务流、鸟类百科、日记入口
+  home/index        首页：品牌入口、鸟类百科、识鸟与日记入口
+  recognition/index 主识鸟页面
   diary/index       私人观鸟日记
   device/index      设备列表
   profile/index     个人中心
 subpackages/        分包
   auth/             登录 + 注册流程（邮箱/密码/生日）
   species/          服务器鸟种百科列表与详情
-  recognition/      相册图片 AI 识鸟
-  diary/            私人日记详情、编辑和删除
-  assets/           复盘管理列表与详情（确认/归档，本地存储闭环）
-  device/           设备配对流程（未配对/配对中/已连接）
-  map/              迁徙地图概览
+  recognition/      旧识鸟深链的轻量兼容入口
+  diary/            私人日记创建、详情、编辑和删除
+  assets/           私人复盘管理列表与详情
+  device/           设备能力说明（硬件服务未接入时不伪造状态）
+  map/              迁徙地图能力说明（数据未接入时不展示演示轨迹）
 components/         UI 组件（按模块分目录，页面只做组装）
 common/             请求/认证/运行配置与本地数据层
 static/             图片等静态资源
@@ -42,10 +43,7 @@ static/             图片等静态资源
 
 ## 数据说明
 
-当前数据分两类：
-
-- **线上 API**：`common/request.js` 统一处理 JWT、错误和上传；`common/auth.js` 负责 `wx.login → code2Session → JWT → /auth/me` 闭环。
-- **本地存储/Mock**：暂未迁移的复盘、迁徙地图等非核心模块继续使用 `common/` 内数据层。
+业务数据以线上 API 为准：`common/request.js` 统一处理 JWT、错误和上传；`common/auth.js` 负责 `wx.login → code2Session → JWT → /auth/me` 闭环。服务尚未接入的设备、地图能力显示真实不可用状态，不使用 Mock 冒充在线数据。
 
 完整产品边界与交付说明见 `../docs/MINIPROGRAM_PRODUCT_SCOPE.md`。
 
@@ -61,7 +59,7 @@ static/             图片等静态资源
 
 - Vue 3 选项式 API，零 npm 依赖，不用 Vuex/Pinia
 - 不要手改 `unpackage/`（编译产物）
-- 新功能的数据先写成 `common/` 下的 mock 模块
+- 数据适配统一放在 `common/`；真实接口未就绪时显示明确不可用状态，不新增伪造业务数据
 
 ## 历史背景
 

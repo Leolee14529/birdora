@@ -20,7 +20,7 @@
 - 不使用 Vuex/Pinia。页面状态用 data()，跨页持久化用 uni.setStorageSync / uni.getStorageSync。
 - **永远不要改 `unpackage/` 下的任何文件**（编译产物，会被覆盖）。
 - 组件化约定：页面只做组装，UI 区块拆成 `components/<模块>/` 下的组件，不要把组件逻辑塞回页面文件。
-- 数据适配统一放 `common/` 下的 js 模块（参考 `common/species.js`、`common/diary.js`），不要散在页面 data() 里。组件不得直接请求后端。
+- 数据适配统一放 `common/` 下的 js 模块（参考 `common/species.js`、`common/diary.js`），不要散在页面 data() 里。组件不得直接请求后端；真实服务未接入时显示诚实的不可用状态，不用 Mock 伪造业务结果。
 
 ## 设计规范
 
@@ -37,7 +37,7 @@
 - 命令行编译微信小程序：
 
 ```powershell
-F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\Desktop\birdora-app --compile true --continue-on-error false
+F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project C:\Users\Administrator\Documents\逸轩_开发\miniprogram\birdora\app --compile true --continue-on-error false
 ```
 
 - 编译产物：`unpackage/dist/dev/mp-weixin/`，微信开发者工具导入该目录调试。
@@ -47,7 +47,7 @@ F:\Desktop\HBuilderX\cli.exe launch mp-weixin --project F:\Desktop\birdora-app -
 
 - 路由与分包：`pages.json`（核心任务：首页、识别、百科、私人日记、我的）
 - 全局样式与公共类：`App.vue`
-- Mock 数据层：`common/reviewAssets.js`（复盘，含本地存储闭环）、`common/migrationMap.js`（迁徙地图）
+- 数据适配层：`common/reviewAssets.js`（私人复盘 API）、`common/diary.js`（私人日记）、`common/species.js`（鸟种百科）；迁徙地图未接入时保持明确不可用
 - 交接文档：`HANDOFF.md`（历史背景），变更记录直接看 git log
 
 ## 当前待办（前端范围）
