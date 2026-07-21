@@ -1,6 +1,6 @@
 # Dock 视觉验收
 
-状态：通过
+状态：Dock 专项通过；整次端到端交付仍受真实登录、生产部署和最新 GUI 会话阻塞
 
 日期：2026-07-21
 
@@ -35,3 +35,10 @@
 
 - 微信开发者工具仍输出项目既有的 `wx.getSystemInfoSync` 废弃提示及本地自动化 `timeout` 日志；本次 Dock DOM、路由和渲染均已独立验证，这些日志不是 Dock 修改引入。
 - 识鸟访客页保持登录拦截，未伪造识别结果数据。
+
+## 2026-07-22 补充验证边界
+
+- `.tmp/gui-check/20260722-diary-masonry-final/report.json` 中首页、百科、访客日记和访客“我的”逐项通过，0 exception、0 console event；主报告在进入识鸟前因 automator timeout 结束，因此整体 `ok=false`。
+- `.tmp/gui-check/20260722-diary-masonry-final/recognition-retry/report.json` 单独验证访客识鸟页并跳转登录页，通过且 0 exception、0 console event。
+- 最新源码已通过 HBuilderX 编译和微信开发者工具 CLI preview；随后 GUI 自动化因 DevTools 只显示空白 NW.js 窗口而无法重新连接，归类为宿主 IDE 会话阻塞，不能据此宣称最终 HEAD 五路由全量通过。
+- 顶部“写日记”和有数据的双列私人流目前由源码合约测试覆盖，尚缺有效生产 JWT 下的登录态真机/GUI 截图。
