@@ -44,7 +44,7 @@ const routes = [
 	{
 		name: 'recognition',
 		path: '/subpackages/recognition/index',
-		selectors: ['.recognition-page', '.recognition-login-card'],
+		selectors: ['.recognition-page', '.recognition-login-card', '.bottom-nav'],
 		async action(page, miniProgram) {
 			const loginButton = await page.$('.primary-button')
 			if (!loginButton) return { ok: false, detail: 'login button missing' }

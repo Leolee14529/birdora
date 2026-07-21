@@ -35,9 +35,10 @@ test('registered routes expose private birding tools and no social surfaces', ()
 test('primary navigation is Home, Recognition, Diary and Profile', () => {
   const navigation = read('components/common/BottomNav.vue')
 
-  assert.match(navigation, /key: 'home'.+label: '\u9996\u9875'/s)
-  assert.match(navigation, /key: 'diary'.+label: '\u65e5\u8bb0'/s)
-  assert.match(navigation, /key: 'profile'.+label: '\u6211\u7684'/s)
+  assert.match(navigation, /active === 'home'.+\u9996\u9875/s)
+  assert.match(navigation, /active === 'recognition'.+\u8bc6\u9e1f/s)
+  assert.match(navigation, /active === 'diary'.+\u65e5\u8bb0/s)
+  assert.match(navigation, /active === 'profile'.+\u6211\u7684/s)
   assert.match(navigation, /subpackages\/recognition\/index/)
   assert.doesNotMatch(navigation, /messages|\u6d88\u606f|\u793e\u533a|recommend/)
 })

@@ -38,11 +38,13 @@
 			</view>
 			<button class="primary-button confirm" hover-class="glass-pressed" :disabled="!selectedSpeciesId || state === 'confirming'" @click="confirm">{{ state === 'confirming' ? '保存中…' : '确认并写入日记' }}</button>
 		</view>
+		<BottomNav active="recognition" />
 	</view>
 </template>
 
 <script>
 import AppHeader from '@/components/common/AppHeader.vue'
+import BottomNav from '@/components/common/BottomNav.vue'
 import { uploadRecognitionImage, createRecognition, getRecognition, retryRecognition, confirmRecognition, searchSpecies } from '@/common/recognition.js'
 import { getToken } from '@/common/request.js'
 
@@ -53,7 +55,7 @@ const FAILURE_TEXT = {
 }
 
 export default {
-	components: { AppHeader },
+	components: { AppHeader, BottomNav },
 	data() { return { loggedIn:false, state:'idle', imagePath:'', media:null, taskId:'', candidates:[], selectedSpeciesId:null, errorText:'', deadline:0, timer:null, manualOpen:false, keyword:'', searchResults:[] } },
 	computed: {
 		busy() { return ['uploading','queued','processing','confirming'].includes(this.state) },
