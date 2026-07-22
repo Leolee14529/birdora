@@ -1,11 +1,24 @@
 import { Router } from 'express'
-import * as speciesController from './species.controller.js'
+import { createRateLimit } from '../../middlewares/rateLimit.js'
+import * as defaultSpeciesController from './species.controller.js'
 
-const router = Router()
+// One directory page can legitimately lazy-load 50 thumbnails; keep abuse
+// protection without turning normal pagination or shared-NAT users into silhouettes.
+const PHOTO_RATE_LIMIT = Object.freeze({ windowMs: 60000, max: 600 })
 
-// /hot 必须在 /:id 之前，否则会被当成 id
-router.get('/hot', speciesController.hot)
-router.get('/', speciesController.list)
-router.get('/:id', speciesController.detail)
+export function createSpeciesRouter({
+  speciesController = defaultSpeciesController,
+  photoRateLimit = createRateLimit(PHOTO_RATE_LIMIT)
+} = {}) {
+  const router = Router()
 
-export default router
+  // Static routes must stay ahead of /:id so Express does not treat them as IDs.
+  router.get('/hot', speciesController.hot)
+  router.get('/:id/photo', photoRateLimit, speciesController.photo)
+  router.get('/', speciesController.list)
+  router.get('/:id', speciesController.detail)
+
+  return router
+}
+
+export default createSpeciesRouter()

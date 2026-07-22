@@ -3,15 +3,17 @@
 import { PrismaClient } from '@prisma/client'
 
 const prisma = new PrismaClient()
+const BADGE_ROOT = '/subpackages/profile/static/birdora/achievement'
+const badgePath = (number) => `${BADGE_ROOT}/achievement-badge-${number}.png`
 
 // code 前缀 = 分类(observe/explore/collect/other)，前端 tab 据此分组
 const ACHIEVEMENTS = [
-  { code: 'observe_first10', title: '初识自然', description: '记录 10 种不同的鸟类', badgeUrl: '/static/birdora/achievement-badge-2.png', target: 10, progress: 0, unlocked: false },
-  { code: 'observe_birds50', title: '观鸟达人', description: '记录 50 种不同的鸟类', badgeUrl: '/static/birdora/achievement-badge-5.png', target: 50, progress: 0, unlocked: false },
-  { code: 'observe_streak7', title: '持续观察者', description: '连续观察 7 天', badgeUrl: '/static/birdora/achievement-badge-6.png', target: 7, progress: 0, unlocked: false },
-  { code: 'explore_map3', title: '地图探索者', description: '解锁 3 个离线地图', badgeUrl: '/static/birdora/achievement-badge-4.png', target: 3, progress: 0, unlocked: false },
-  { code: 'collect_fav20', title: '藏品鉴赏家', description: '收藏 20 张精彩识别记录', badgeUrl: '/static/birdora/achievement-badge-1.png', target: 20, progress: 0, unlocked: false },
-  { code: 'other_night5', title: '夜观爱好者', description: '完成 5 次夜间观测', badgeUrl: '/static/birdora/achievement-badge-3.png', target: 5, progress: 0, unlocked: false }
+  { code: 'observe_first10', title: '初识自然', description: '记录 10 种不同的鸟类', badgeUrl: badgePath(2), target: 10, progress: 0, unlocked: false },
+  { code: 'observe_birds50', title: '观鸟达人', description: '记录 50 种不同的鸟类', badgeUrl: badgePath(5), target: 50, progress: 0, unlocked: false },
+  { code: 'observe_streak7', title: '持续观察者', description: '连续观察 7 天', badgeUrl: badgePath(6), target: 7, progress: 0, unlocked: false },
+  { code: 'explore_map3', title: '地图探索者', description: '解锁 3 个离线地图', badgeUrl: badgePath(4), target: 3, progress: 0, unlocked: false },
+  { code: 'collect_fav20', title: '藏品鉴赏家', description: '收藏 20 张精彩识别记录', badgeUrl: badgePath(1), target: 20, progress: 0, unlocked: false },
+  { code: 'other_night5', title: '夜观爱好者', description: '完成 5 次夜间观测', badgeUrl: badgePath(3), target: 5, progress: 0, unlocked: false }
 ]
 
 const DEMO_EMAIL = 'demo@example.com'

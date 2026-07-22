@@ -5,7 +5,7 @@ import {
   createWechatCode2SessionClient,
   WechatCode2SessionError
 } from '../src/integrations/wechat/code2Session.client.js'
-import { createWxLoginService } from '../src/modules/auth/auth.service.js'
+import { createLocalWechatExchange, createWxLoginService } from '../src/modules/auth/auth.service.js'
 import { createAuthController } from '../src/modules/auth/auth.controller.js'
 import { createAuthRouter } from '../src/modules/auth/auth.routes.js'
 import { errorHandler } from '../src/middlewares/error.js'
@@ -84,6 +84,14 @@ describe('WeChat code2Session client', () => {
 })
 
 describe('WeChat login service', () => {
+	it('uses one stable non-WeChat identity for explicit local development', async () => {
+		const exchange = createLocalWechatExchange()
+		await expect(exchange(VALID_CODE)).resolves.toEqual({
+			openid: 'local_birdora_development',
+			unionid: null
+		})
+	})
+
   it('validates code before calling the gateway', async () => {
     const exchangeCode = vi.fn()
     const wxLogin = createWxLoginService({ exchangeCode })

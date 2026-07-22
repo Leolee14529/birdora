@@ -11,11 +11,12 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "postinstall": "prisma generate",
-    "test": "vitest run tests/health.test.js tests/auth.util.test.js tests/auth.middleware.security.test.js tests/user.profile.test.js tests/account-deletion.security.test.js tests/observation.service.test.js tests/reviewTask.security.test.js tests/media.security.test.js tests/media.routes.security.test.js tests/media.cleanup.test.js tests/minio.transport.security.test.js tests/job-lock.security.test.js tests/staged-reconcile.security.test.js tests/recognition.security.test.js tests/recognition.worker.security.test.js tests/wechat-auth.test.js tests/config.security.test.js tests/rateLimit.test.js tests/e2e-database-guard.test.js tests/e2e-cleanup.test.js",
+    "test": "vitest run tests/health.test.js tests/auth.util.test.js tests/auth.middleware.security.test.js tests/user.profile.test.js tests/account-deletion.security.test.js tests/observation.service.test.js tests/reviewTask.security.test.js tests/media.security.test.js tests/media.routes.security.test.js tests/media.cleanup.test.js tests/minio.transport.security.test.js tests/job-lock.security.test.js tests/staged-reconcile.security.test.js tests/recognition.security.test.js tests/recognition.worker.security.test.js tests/wechat-auth.test.js tests/config.security.test.js tests/rateLimit.test.js tests/e2e-database-guard.test.js tests/e2e-cleanup.test.js tests/species.photo.test.js tests/species.photo.import.test.js",
     "test:e2e": "node scripts/run-db-e2e.js",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "node prisma/seed.js",
     "ai:map-species": "node scripts/map-ai-species.js",
+    "species:photos": "node scripts/import-species-photos.js",
     "worker:recognition": "node src/modules/recognition/recognition.worker.js",
     "cleanup:recognition": "node src/modules/recognition/recognition.cleanup.js",
     "reconcile:staged": "node src/modules/media/stagedUpload.reconcile.js"

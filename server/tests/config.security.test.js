@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assertProductionConfig } from '../src/config/index.js'
+import { assertLocalWechatLoginConfig, assertProductionConfig } from '../src/config/index.js'
 
 function productionConfig(overrides = {}) {
   return {
@@ -46,5 +46,22 @@ describe('production configuration guard', () => {
 
   it('does not enforce production-only requirements in development', () => {
     expect(() => assertProductionConfig({ nodeEnv: 'development' })).not.toThrow()
+  })
+})
+
+describe('local WeChat login guard', () => {
+  const localConfig = {
+    nodeEnv: 'development',
+    host: '127.0.0.1',
+    wx: { localLoginRequested: true, localLoginEnabled: true }
+  }
+
+  it('allows an explicit development-only loopback configuration', () => {
+    expect(() => assertLocalWechatLoginConfig(localConfig)).not.toThrow()
+  })
+
+  it('rejects production or network-exposed local login', () => {
+    expect(() => assertLocalWechatLoginConfig({ ...localConfig, nodeEnv: 'production' })).toThrow()
+    expect(() => assertLocalWechatLoginConfig({ ...localConfig, host: '0.0.0.0' })).toThrow()
   })
 })

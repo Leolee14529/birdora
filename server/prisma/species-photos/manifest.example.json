@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "photos": [
+    {
+      "speciesCode": "litegr",
+      "file": "images/litegr-original.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:REPLACE_WITH_EXACT_FILE_PAGE",
+      "author": "REPLACE_WITH_CREATOR_NAME",
+      "licenseCode": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    }
+  ]
+}

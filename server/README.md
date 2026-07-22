@@ -25,6 +25,8 @@ npm run worker:recognition
 
 ## 本地开发
 
+SSH 暂不可用时的本地微信登录步骤与安全边界见 [`../docs/LOCAL_WECHAT_LOGIN.md`](../docs/LOCAL_WECHAT_LOGIN.md)。
+
 ### 1. 启动数据库（便携版 PostgreSQL，端口 5433）
 
 ```powershell
@@ -104,6 +106,10 @@ MINIO_REQUEST_TIMEOUT_MS=60000
 识别入队和手动重试都在 PostgreSQL 事务级 advisory lock 内原子检查全局队列；同一用户的频率检查在 user 行锁内执行。手动重试次数单调增加，总上限为 2，不再重置；路由另有用户级窗口限流。worker 会回收超过“MinIO 60 秒 + AI 30 秒 + 30 秒宽限”的 stale `processing`：只自动重排一次，再次超时转失败。
 
 worker 在读取 MinIO 前重新校验 task/media owner、状态、用途、过期时间、JPEG 元数据和安全对象键；实际流读取硬限制 10MB，不信任历史 `size`。AI HTTP 的 30 秒 AbortController 覆盖响应体读取，JSON 上限 256KB，候选最多 10 个，并严格校验 `classIndex` 与 `confidence`。
+
+### 隔离中的 SpeciesPhoto 候选（不得随本版本部署）
+
+当前工作区另行保留了鸟种照片 schema、迁移、离线导入器和 `/api/species/:id/photo` 候选实现，完整操作说明见 [`../docs/SPECIES_PHOTO_DEPLOYMENT.md`](../docs/SPECIES_PHOTO_DEPLOYMENT.md)。该候选尚未在生产数据副本或真实 PostgreSQL + MinIO 环境验证，未进入本次正式提交；生产部署时必须从干净提交构建，不能把这些未提交文件一并复制到服务器。
 
 ### 4. 微信登录配置
 
@@ -281,7 +287,7 @@ npx prisma studio         # 可视化看库
 | 健康 | `GET /api/health` |
 | 认证 | `POST /api/auth/register` `POST /api/auth/login` `POST /api/auth/wx-login` `GET /api/auth/me` |
 | 用户 | `GET /api/users/me` `PUT /api/users/me` `GET /api/users/me/stats` |
-| 鸟种 | `GET /api/species` `GET /api/species/hot` `GET /api/species/:id` |
+| 鸟种 | `GET /api/species` `GET /api/species/hot` `GET /api/species/:id` `GET /api/species/:id/photo` |
 | 观测 | `GET/POST /api/observations` `GET/PUT/DELETE /api/observations/:id` |
 | 待办 | `GET/POST /api/review-tasks` `PUT /api/review-tasks/:id` |
 | 媒体 | `POST /api/media/upload` `POST /api/media/presign`（旧客户端兼容，固定 410）`POST /api/media`（旧客户端兼容，固定 410）`GET /api/media/content/:publicId`（本人鉴权）`GET /api/media/public/:publicId`（鉴权兼容别名）`GET /api/media/:id/avatar`（历史可枚举路径，固定 410） |
@@ -302,7 +308,7 @@ src/
   modules/<模块>/     *.routes.js / *.controller.js / *.service.js
   utils/              appError.js / password.js / jwt.js
 prisma/
-  schema.prisma       11 张表
+  schema.prisma       数据模型
   seed.js             鸟种导入
 ```
 

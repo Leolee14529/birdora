@@ -21,8 +21,29 @@ model BirdSpecies {
   posts           Post[]
   favorites       Favorite[]
   migrationRoutes MigrationRoute[]
+  photo           SpeciesPhoto?
 
   @@map("bird_species")
+}
+
+model SpeciesPhoto {
+  speciesId   Int         @id @map("species_id")
+  objectKey   String      @unique @map("object_key")
+  mimeType    String      @map("mime_type")
+  size        Int
+  width       Int?
+  height      Int?
+  contentHash String      @map("content_hash")
+  sourceUrl   String      @map("source_url")
+  author      String
+  licenseCode String      @map("license_code")
+  licenseUrl  String      @map("license_url")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  species     BirdSpecies @relation(fields: [speciesId], references: [id], onDelete: Cascade)
+
+  @@index([contentHash])
+  @@map("species_photos")
 }
 
 model User {

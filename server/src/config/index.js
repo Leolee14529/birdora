@@ -3,6 +3,9 @@ import dotenv from 'dotenv'
 dotenv.config()
 
 const nodeEnv = process.env.NODE_ENV || 'development'
+const host = process.env.HOST || '127.0.0.1'
+const localWechatLoginRequested = process.env.LOCAL_WECHAT_LOGIN_ENABLED === 'true'
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1'])
 
 const PLACEHOLDER_VALUES = new Set([
   '',
@@ -30,7 +33,7 @@ export const config = {
   nodeEnv,
   appVersion: process.env.APP_VERSION || '1.1.1',
   port: positiveInteger(process.env.PORT, 3000),
-  host: process.env.HOST || '127.0.0.1',
+  host,
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY || (nodeEnv === 'production' ? 'loopback' : '')),
   maintenanceMode: process.env.BIRDORA_MAINTENANCE_MODE === 'true',
   databaseUrl: process.env.DATABASE_URL || '',
@@ -45,7 +48,9 @@ export const config = {
   wx: {
     appid: process.env.WX_APPID || '',
     appsecret: process.env.WX_APPSECRET || '',
-    code2SessionTimeoutMs: positiveInteger(process.env.WX_CODE_TIMEOUT_MS, 5000)
+    code2SessionTimeoutMs: positiveInteger(process.env.WX_CODE_TIMEOUT_MS, 5000),
+    localLoginRequested: localWechatLoginRequested,
+    localLoginEnabled: localWechatLoginRequested && nodeEnv === 'development' && LOOPBACK_HOSTS.has(host)
   },
   authRateLimit: {
     windowMs: positiveInteger(process.env.AUTH_RATE_LIMIT_WINDOW_MS, 60000),
@@ -92,6 +97,13 @@ export function assertProductionConfig(candidate = config) {
 
   if (invalid.length) {
     throw new Error(`Production configuration is invalid: ${invalid.join(', ')}`)
+  }
+}
+
+export function assertLocalWechatLoginConfig(candidate = config) {
+  if (!candidate.wx?.localLoginRequested) return
+  if (candidate.nodeEnv !== 'development' || !LOOPBACK_HOSTS.has(candidate.host)) {
+    throw new Error('Local WeChat login requires development mode and a loopback HOST')
   }
 }
 

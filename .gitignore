@@ -21,3 +21,5 @@ server/ai-service/.venv/
 server/ai-service/models/
 server/ai-service/__pycache__/
 server/bin/
+server/prisma/species-photos/manifest.json
+server/prisma/species-photos/images/

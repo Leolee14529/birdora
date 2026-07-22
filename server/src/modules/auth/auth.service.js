@@ -19,6 +19,15 @@ const defaultWechatClient = createWechatCode2SessionClient({
   timeoutMs: config.wx.code2SessionTimeoutMs
 })
 
+export function createLocalWechatExchange() {
+  return async function exchangeLocalWechatCode() {
+    return { openid: 'local_birdora_development', unionid: null }
+  }
+}
+
+const defaultExchangeCode = config.wx.localLoginEnabled
+  ? createLocalWechatExchange()
+  : defaultWechatClient.exchange
 function newPublicIdentity() {
   const publicId = `birdora-${randomUUID().slice(0, 8)}`
   return { publicId, publicIdKey: publicId }
@@ -109,7 +118,7 @@ function mapWechatError(error) {
  */
 export function createWxLoginService({
   prismaClient = prisma,
-  exchangeCode = defaultWechatClient.exchange,
+  exchangeCode = defaultExchangeCode,
   tokenSigner = signToken,
   publicIdentityFactory = newPublicIdentity
 } = {}) {
